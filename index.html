@@ -1,0 +1,1841 @@
+```html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#2f4f36" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="MyFamily" />
+  <link id="pwaManifestLink" rel="manifest" />
+  <title>MyFamily Management</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --surface: #ffffff;
+      --surface-soft: #efeae0;
+      --ink: #1f241d;
+      --muted: #666c61;
+      --primary: #2f4f36;
+      --accent: #b68d2c;
+      --income: #2f6b46;
+      --expense: #b35c4d;
+      --border: #e2dcd0;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Inter, sans-serif;
+      background-color: var(--bg);
+      color: var(--ink);
+      padding-bottom: 92px;
+      overflow-x: hidden;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 4px 16px rgba(31, 36, 29, 0.04);
+    }
+    .card-dark {
+      background: var(--primary);
+      color: #ffffff;
+      border: 1px solid var(--primary);
+      border-radius: 18px;
+      box-shadow: 0 8px 20px rgba(47, 79, 54, 0.18);
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-weight: 600;
+      border: 1px solid var(--primary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-accent {
+      background: var(--accent);
+      color: #ffffff;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-weight: 600;
+      border: 1px solid var(--accent);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-ghost {
+      background: #ffffff;
+      color: var(--ink);
+      padding: 9px 13px;
+      border-radius: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-danger {
+      background: #fdf2f1;
+      color: #a6463b;
+      padding: 9px 13px;
+      border-radius: 12px;
+      font-weight: 600;
+      border: 1px solid #ebc8c4;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .pill.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--ink);
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--primary);
+    }
+    .progress {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      overflow: hidden;
+    }
+    .progress > div {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 999px;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(246, 244, 239, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      background: #ffffff;
+      border-top: 1px solid var(--border);
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+    }
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 6px 2px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+    }
+    .nav-btn.active {
+      color: var(--primary);
+      background: var(--surface-soft);
+    }
+    .fab {
+      position: fixed;
+      right: 16px;
+      bottom: 84px;
+      z-index: 28;
+      width: 54px;
+      height: 54px;
+      border-radius: 16px;
+      background: var(--accent);
+      color: #ffffff;
+      border: none;
+      font-size: 28px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 20px rgba(182, 141, 44, 0.35);
+      cursor: pointer;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 480px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: #ffffff;
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+    }
+    .bars-wrap {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      align-items: end;
+      height: 150px;
+      padding-top: 12px;
+    }
+    .bar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+      gap: 4px;
+    }
+    .bar-pair {
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 112px;
+    }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 88px;
+      transform: translateX(-50%);
+      z-index: 60;
+      background: #1f241d;
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+      max-width: 90vw;
+      text-align: center;
+    }
+    .sync-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .sync-online { background: #e6f4ea; color: #1e6b3a; }
+    .sync-local { background: #efeae0; color: #666c61; }
+  </style>
+</head>
+<body>
+
+  <!-- LAYAR LOGIN / DAFTAR / KODE UNDANGAN -->
+  <div id="authScreen" class="hidden max-w-md mx-auto px-4 pt-8">
+    <div class="card p-5 space-y-4">
+      <div class="flex items-center gap-3">
+        <div id="authAvatar" class="w-12 h-12 rounded-2xl bg-[#2f4f36] text-white font-bold flex items-center justify-center overflow-hidden border border-[#e2dcd0] shrink-0">MF</div>
+        <div class="min-w-0">
+          <div id="authBrandTitle" class="font-bold text-base truncate">MyFamily Management</div>
+          <div class="text-xs text-[#666c61]">Keuangan keluarga privat, aman & real-time</div>
+        </div>
+      </div>
+
+      <div class="flex gap-1.5">
+        <button id="authTabLogin" class="pill active flex-1 justify-center" onclick="setAuthMode('login')">Masuk</button>
+        <button id="authTabRegister" class="pill flex-1 justify-center" onclick="setAuthMode('register')">Daftar</button>
+        <button id="authTabInvite" class="pill flex-1 justify-center" onclick="setAuthMode('invite')">Gabung</button>
+      </div>
+
+      <div id="authErrorBox" class="hidden bg-[#fdf2f1] border border-[#ebc8c4] text-[#a6463b] text-xs p-2.5 rounded-xl"></div>
+
+      <!-- FORM LOGIN -->
+      <div id="loginBox" class="space-y-3">
+        <div>
+          <label class="text-xs text-[#666c61] font-medium">Email</label>
+          <input id="loginEmail" type="email" placeholder="nama@email.com" />
+        </div>
+        <div>
+          <label class="text-xs text-[#666c61] font-medium">Password</label>
+          <input id="loginPass" type="password" placeholder="Minimal 6 karakter" />
+        </div>
+        <button class="btn-primary w-full text-sm" onclick="handleEmailLogin()">Masuk ke Ruang Keluarga</button>
+        <button class="btn-ghost w-full text-sm" onclick="handleGoogleLogin()">
+          <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+          Masuk dengan Google
+        </button>
+        <button class="btn-ghost w-full text-xs text-[#666c61]" onclick="handleLocalGuestMode()">Lanjut Mode Lokal (Offline / Uji Coba)</button>
+      </div>
+
+      <!-- FORM DAFTAR KELUARGA BARU -->
+      <div id="registerBox" class="hidden space-y-3">
+        <div>
+          <label class="text-xs text-[#666c61] font-medium">Nama Keluarga</label>
+          <input id="regFamName" type="text" placeholder="Contoh: Keluarga Utama" />
+        </div>
+        <div>
+          <label class="text-xs text-[#666c61] font-medium">Nama Lengkap Anda (Admin)</label>
+          <input id="regName" type="text" placeholder="Contoh: Andri" />
+        </div>
+        <div>
+          <label class="text-xs text-[#666c61] font-medium">Email</label>
+          <input id="regEmail" type="email" placeholder="nama@email.com" />
+        </div>
+        <div>
+          <label class="text-xs text-[#666c61] font-medium">Password</label>
+          <input id="regPass" type="password" placeholder="Minimal 6 karakter" />
+        </div>
+        <button class="btn-primary w-full text-sm" onclick="handleRegisterFamily()">Buat Keluarga Baru (Rp 0)</button>
+      </div>
+
+      <!-- FORM GABUNG VIA KODE UNDANGAN -->
+      <div id="inviteBox" class="hidden space-y-3">
+        <div>
+          <label class="text-xs text-[#666c61] font-medium">Kode Undangan Keluarga</label>
+          <input id="inviteCodeField" type="text" placeholder="Contoh: FAM-2026" class="uppercase" />
+        </div>
+        <div>
+          <label class="text-xs text-[#666c61] font-medium">Nama Anggota</label>
+          <input id="inviteNameField" type="text" placeholder="Contoh: Anita" />
+        </div>
+        <div>
+          <label class="text-xs text-[#666c61] font-medium">Email</label>
+          <input id="inviteEmailField" type="email" placeholder="pasangan@email.com" />
+        </div>
+        <div>
+          <label class="text-xs text-[#666c61] font-medium">Password (untuk akun Firebase)</label>
+          <input id="invitePassField" type="password" placeholder="Minimal 6 karakter" />
+        </div>
+        <button class="btn-accent w-full text-sm" onclick="handleJoinByInvite()">Gabung & Sinkronkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHELL APLIKASI UTAMA -->
+  <div id="appShell">
+    <header class="topbar">
+      <div class="max-w-3xl mx-auto px-3 py-2.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0 flex-1">
+          <button onclick="openBrandModal()" id="headerAvatar" class="w-9 h-9 rounded-xl bg-[#2f4f36] text-white font-bold text-xs flex items-center justify-center overflow-hidden border border-[#e2dcd0] shrink-0" title="Edit profil keluarga">MF</button>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <button onclick="openBrandModal()" id="customBrandBtn" class="text-sm font-bold truncate block text-left leading-tight">MyFamily Management</button>
+              <span id="syncStatusBadge" class="sync-badge sync-local shrink-0">● Lokal</span>
+            </div>
+            <div id="headerMeta" class="text-[11px] text-[#666c61] truncate">Keluarga Utama · Admin</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="switchTab('keuangan'); openSubmenu('transaksi');" class="w-9 h-9 rounded-xl bg-white border border-[#e2dcd0] flex items-center justify-center shrink-0" title="Cari Transaksi">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>
+          </button>
+          <button onclick="switchTab('lainnya')" class="w-9 h-9 rounded-xl bg-white border border-[#e2dcd0] flex items-center justify-center shrink-0" title="Pengaturan">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div id="takeoverBanner" class="hidden max-w-3xl mx-auto px-3 pt-2.5">
+      <div class="bg-[#fff4e0] border border-[#e6c688] text-[#6c4c08] rounded-xl px-3 py-2 text-xs font-medium">
+        <strong>Mode Kunci Admin Aktif:</strong> Pengaturan & pengelolaan anggota dikunci untuk anggota non-admin.
+      </div>
+    </div>
+
+    <main id="viewArea" class="max-w-3xl mx-auto px-3 py-3 space-y-3"></main>
+
+    <button class="fab" onclick="openTxModal()" title="Tambah Transaksi">+</button>
+
+    <nav class="bottom-nav">
+      <div class="max-w-3xl mx-auto grid grid-cols-5 gap-1">
+        <button class="nav-btn active" data-tab="beranda" onclick="switchTab('beranda')">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>
+          <span>Beranda</span>
+        </button>
+        <button class="nav-btn" data-tab="keuangan" onclick="switchTab('keuangan')">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M16 12h6"/></svg>
+          <span>Keuangan</span>
+        </button>
+        <button class="nav-btn" data-tab="kalender" onclick="switchTab('kalender')">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          <span>Kalender</span>
+        </button>
+        <button class="nav-btn" data-tab="berdua" onclick="switchTab('berdua')">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.4-9.5-9.2C.7 7.1 3.3 3.5 7.2 3.5c2.2 0 3.8 1.2 4.8 2.6 1-1.4 2.6-2.6 4.8-2.6 3.9 0 6.5 3.6 4.7 7.3C19 15.6 12 20 12 20z"/></svg>
+          <span>Berdua</span>
+        </button>
+        <button class="nav-btn" data-tab="lainnya" onclick="switchTab('lainnya')">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+          <span>Lainnya</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- MODAL -->
+  <div id="modalBackdrop" class="hidden modal-backdrop" onclick="if(event.target===this) closeModal()">
+    <div id="modalContent" class="modal-box"></div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toastBox" class="hidden toast"></div>
+
+  <!-- Firebase JS SDK Compat via CDN (fail-safe) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyBJwtnQUKaYwysujyc9mNqAcWo0tePfMUs",
+      authDomain: "myfamilymanagement-47a2a.firebaseapp.com",
+      projectId: "myfamilymanagement-47a2a",
+      storageBucket: "myfamilymanagement-47a2a.firebasestorage.app",
+      messagingSenderId: "570481602128",
+      appId: "1:570481602128:web:6f57fbb5ddd8ee29e32b55"
+    };
+
+    const STORAGE_KEY = 'myfamily_mgmt_cloud_v3';
+    const FAMILY_ID_KEY = 'myfamily_active_fid_v3';
+    let fbAuth = null;
+    let fbDb = null;
+    let fbReady = false;
+    let unsubFamily = null;
+    let deferredInstallPrompt = null;
+    let syncChannel = null;
+    let memoryBackup = null;
+    let cloudOnline = false;
+
+    // PWA Install Prompt
+    try {
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        renderAll();
+      });
+    } catch (e) {}
+
+    // Dynamic PWA Manifest
+    function setupSafeManifest() {
+      try {
+        const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#2f4f36"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="220" font-weight="800">MF</text></svg>';
+        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+        const manifest = {
+          name: 'MyFamily Management',
+          short_name: 'MyFamily',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#f6f4ef',
+          theme_color: '#2f4f36',
+          icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml' }]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const link = document.getElementById('pwaManifestLink');
+        if (link && URL && URL.createObjectURL) link.setAttribute('href', URL.createObjectURL(blob));
+      } catch (e) {}
+    }
+
+    // BroadcastChannel for same-browser tab sync
+    try {
+      if ('BroadcastChannel' in window) {
+        syncChannel = new BroadcastChannel('myfamily_sync_v3');
+        syncChannel.onmessage = () => {
+          state = safeLoadState();
+          updateHeader();
+          renderAll();
+        };
+      }
+    } catch (e) { syncChannel = null; }
+
+    function createEmptyState() {
+      const randCode = 'FAM-' + Math.floor(1000 + Math.random() * 9000);
+      return {
+        initialized: true,
+        familyId: 'fam_' + Date.now(),
+        auth: { loggedIn: true, currentUserId: 'm_admin' },
+        brandName: 'MyFamily Management',
+        familyName: 'Keluarga Utama',
+        familyPhoto: '',
+        inviteCode: randCode,
+        adminTakeover: false,
+        hideBalances: false,
+        memberIds: ['m_admin'],
+        roles: { m_admin: 'admin' },
+        members: [{ id: 'm_admin', name: 'Admin', email: 'admin@myfamily.local', role: 'admin' }],
+        wallets: [
+          { id: 'w_cash', name: 'Tunai', type: 'Utama', balance: 0 },
+          { id: 'w_bca', name: 'Bank', type: 'Bank', balance: 0 },
+          { id: 'w_ewallet', name: 'E-Wallet', type: 'E-Wallet', balance: 0 }
+        ],
+        categories: {
+          expense: ['Listrik', 'Air', 'Sekolah Anak', 'Belanja Bulanan', 'Cicilan', 'Transportasi', 'Internet', 'Langganan', 'Makan'],
+          income: ['Gaji', 'Usaha', 'Bonus/THR', 'Lainnya', 'Utang/Pinjaman']
+        },
+        budgets: {},
+        transactions: [],
+        debts: [],
+        goals: [],
+        assets: [],
+        allocations: [
+          { id: 'al1', name: 'Kebutuhan Pokok', pct: 50, color: '#b68d2c' },
+          { id: 'al2', name: 'Dana Darurat', pct: 10, color: '#b35c4d' },
+          { id: 'al3', name: 'Investasi', pct: 20, color: '#2f6b46' },
+          { id: 'al4', name: 'Lain-lain', pct: 20, color: '#5c6d8c' }
+        ],
+        recurring: [],
+        groceries: {
+          sections: ['BAKERY', 'DAIRY & TELUR', 'TOILETRIES', 'PRODUK SEGAR'],
+          items: [],
+          history: [],
+          routines: []
+        },
+        agendas: [],
+        journals: [],
+        reflections: {}
+      };
+    }
+
+    function createDemoState() {
+      const s = createEmptyState();
+      s.familyId = state.familyId;
+      s.inviteCode = state.inviteCode;
+      s.members = state.members;
+      s.memberIds = state.memberIds;
+      s.roles = state.roles;
+      s.auth = state.auth;
+      s.wallets = [
+        { id: 'w_cash', name: 'Tunai', type: 'Utama', balance: 3300000 },
+        { id: 'w_bca', name: 'Bank', type: 'Bank', balance: 2195000 },
+        { id: 'w_ewallet', name: 'E-Wallet', type: 'E-Wallet', balance: 120000 }
+      ];
+      s.budgets = { 'Listrik': 600000, 'Belanja Bulanan': 1600000, 'Cicilan': 1200000 };
+      const uid = s.auth.currentUserId || 'm_admin';
+      s.transactions = [
+        { id: 'tx1', type: 'income', title: 'Gaji bulan ini', category: 'Gaji', walletId: 'w_cash', amount: 5000000, date: '2026-12-10', memberId: uid, place: 'Kantor', pos: 'Keluarga' },
+        { id: 'tx2', type: 'income', title: 'Usaha keluarga', category: 'Usaha', walletId: 'w_bca', amount: 1200000, date: '2026-12-15', memberId: uid, place: 'Online', pos: 'Keluarga' },
+        { id: 'tx3', type: 'expense', title: 'Belanja bulanan', category: 'Belanja Bulanan', walletId: 'w_cash', amount: 1450000, date: '2026-12-17', memberId: uid, place: 'Alfamart', pos: 'Keluarga' },
+        { id: 'tx4', type: 'expense', title: 'Token listrik', category: 'Listrik', walletId: 'w_cash', amount: 520000, date: '2026-12-20', memberId: uid, place: 'Alfamart', pos: 'Keluarga' },
+        { id: 'tx5', type: 'expense', title: 'Tagihan PDAM', category: 'Air', walletId: 'w_bca', amount: 85000, date: '2026-12-26', memberId: uid, place: 'Bank', pos: 'Keluarga' }
+      ];
+      s.debts = [{ id: 'd1', direction: 'receivable', person: 'Heri', total: 1000000, paid: 0, date: '2026-12-26' }];
+      s.goals = [
+        { id: 'g1', kind: 'Dana Darurat', name: 'Dana Darurat', target: 10000000, saved: 4200000, includeNetWorth: true },
+        { id: 'g2', kind: 'Liburan', name: 'Liburan Keluarga', target: 10000000, saved: 1800000, includeNetWorth: true }
+      ];
+      s.assets = [
+        { id: 'a1', group: 'Properti', name: 'Tanah Kavling', broker: 'Manual', modal: 150000000, value: 150000000 },
+        { id: 'a2', group: 'Emas', name: 'Emas Antam 10g', broker: 'Tanpa broker', modal: 9800000, value: 21557650 }
+      ];
+      s.recurring = [{ id: 'r1', type: 'expense', name: 'Listrik Pascabayar', amount: 520000, interval: 'Bulanan', walletId: 'w_bca' }];
+      s.groceries.routines = [{ id: 'gr1', name: 'Beras', days: 30, price: 25000 }];
+      s.agendas = [
+        { id: 'ag1', title: 'Ganti oli mobil', category: 'Jadwal Maintenance', date: '2026-12-27', reminder: 'H-1', owner: currentUser().name, done: true },
+        { id: 'ag2', title: 'Bayar listrik', category: 'Jadwal Bayar', date: '2026-12-28', reminder: 'H-3', owner: currentUser().name, done: false }
+      ];
+      s.journals = [{ id: 'j1', date: '2026-12-27', text: 'Menyusun anggaran akhir tahun bersama keluarga.', photo: '' }];
+      return s;
+    }
+
+    function safeLoadState() {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) return { ...createEmptyState(), ...JSON.parse(raw), initialized: true };
+        }
+      } catch (e) {}
+      return memoryBackup || createEmptyState();
+    }
+
+    function saveLocalOnly() {
+      memoryBackup = state;
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          localStorage.setItem(FAMILY_ID_KEY, state.familyId || '');
+        }
+      } catch (e) {}
+      try { if (syncChannel) syncChannel.postMessage({ type: 'sync' }); } catch (e) {}
+    }
+
+    async function pushCloudState() {
+      if (!fbReady || !fbDb || !fbAuth || !fbAuth.currentUser || !state.familyId) return;
+      try {
+        const docRef = fbDb.collection('families').doc(state.familyId);
+        const payload = { ...state };
+        delete payload.auth;
+        payload.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+        await docRef.set(payload, { merge: true });
+        cloudOnline = true;
+        updateSyncBadge();
+      } catch (e) {
+        cloudOnline = false;
+        updateSyncBadge();
+      }
+    }
+
+    function safeSaveState(toastMsg) {
+      saveLocalOnly();
+      pushCloudState();
+      updateHeader();
+      renderAll();
+      if (toastMsg) showToast(toastMsg);
+    }
+
+    function listenFamilyDoc(familyId) {
+      if (!fbReady || !fbDb || !familyId) return;
+      try {
+        if (unsubFamily) unsubFamily();
+        unsubFamily = fbDb.collection('families').doc(familyId).onSnapshot((snap) => {
+          if (snap.exists) {
+            const data = snap.data();
+            state = { ...state, ...data, auth: state.auth, familyId };
+            cloudOnline = true;
+            saveLocalOnly();
+            updateHeader();
+            renderAll();
+          }
+        }, () => {
+          cloudOnline = false;
+          updateSyncBadge();
+        });
+      } catch (e) {}
+    }
+
+    function initFirebaseSafe() {
+      try {
+        if (typeof firebase === 'undefined') return;
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        fbAuth = firebase.auth();
+        fbDb = firebase.firestore();
+        fbReady = true;
+
+        fbAuth.onAuthStateChanged(async (user) => {
+          if (user) {
+            let fid = null;
+            try { fid = localStorage.getItem(FAMILY_ID_KEY); } catch (e) {}
+            if (fid && state.familyId === fid) {
+              listenFamilyDoc(fid);
+            }
+            cloudOnline = true;
+            updateSyncBadge();
+          } else {
+            cloudOnline = false;
+            updateSyncBadge();
+          }
+        });
+      } catch (e) {
+        fbReady = false;
+      }
+    }
+
+    let state = safeLoadState();
+    let activeTab = 'beranda';
+    let activeSubmenu = null;
+    let txFilter = { month: '2026-12', wallet: 'ALL', search: '' };
+    let budgetMode = 'expense';
+    let reportSub = 'cashflow';
+    let reportMonths = 6;
+    let calSelectedDate = '2026-12-27';
+    let calFilter = 'ALL';
+    let groceryTab = 'list';
+    let allocIncome = 0;
+
+    function fmtRp(n) {
+      return state.hideBalances ? 'Rp ••••••' : 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+    }
+    function currentUser() {
+      return state.members.find(m => m.id === state.auth.currentUserId) || state.members[0] || { id: 'm_admin', name: 'Admin', role: 'admin' };
+    }
+    function isAdmin() { return currentUser().role === 'admin'; }
+    function hasAdminAccess() { return isAdmin() || !state.adminTakeover; }
+
+    function showToast(msg) {
+      const el = document.getElementById('toastBox');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function showAuthError(msg) {
+      const el = document.getElementById('authErrorBox');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.toggle('hidden', !msg);
+    }
+
+    function updateSyncBadge() {
+      const b = document.getElementById('syncStatusBadge');
+      if (!b) return;
+      if (cloudOnline && fbAuth && fbAuth.currentUser) {
+        b.className = 'sync-badge sync-online shrink-0';
+        b.textContent = '● Cloud Sync';
+      } else {
+        b.className = 'sync-badge sync-local shrink-0';
+        b.textContent = '● Lokal';
+      }
+    }
+
+    function iconSvg(name, cls = 'w-5 h-5') {
+      const paths = {
+        wallet: '<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M16 12h6"/>',
+        cal: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+        wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+        book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+        trend: '<path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/>',
+        help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2.5-2.5 4.5"/><circle cx="12" cy="17" r="0.8"/>',
+        receipt: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2z"/><path d="M9 7h6M9 11h6"/>',
+        grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+        handshake: '<path d="m11 17 2 2a2 2 0 0 0 2.8 0l5.2-5.2a2 2 0 0 0 0-2.8L18 8"/><path d="m2 13 5-5 4 4"/>',
+        target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+        pie: '<path d="M21.2 15.9A10 10 0 1 1 8.1 2.8z"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>',
+        swap: '<path d="M7 16V4m0 0-3 3m3-3 3 3M17 8v12m0 0 3-3m-3 3-3-3"/>',
+        repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+        doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>'
+      };
+      return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths[name] || paths.grid}</svg>`;
+    }
+
+    function calcTotals() {
+      const cashBalance = state.wallets.reduce((s, w) => s + Number(w.balance || 0), 0);
+      const assetsValue = state.assets.reduce((s, a) => s + Number(a.value || 0), 0);
+      const debtOwed = state.debts.filter(d => d.direction === 'payable').reduce((s, d) => s + Math.max(0, Number(d.total || 0) - Number(d.paid || 0)), 0);
+      const incomeMonth = state.transactions.filter(t => t.type === 'income' && t.date.startsWith(txFilter.month)).reduce((s, t) => s + Number(t.amount || 0), 0);
+      const expenseMonth = state.transactions.filter(t => t.type === 'expense' && t.date.startsWith(txFilter.month)).reduce((s, t) => s + Number(t.amount || 0), 0);
+      return { cashBalance, assetsValue, debtOwed, netWorth: cashBalance + assetsValue - debtOwed, incomeMonth, expenseMonth };
+    }
+
+    function updateHeader() {
+      const u = currentUser();
+      const brandBtn = document.getElementById('customBrandBtn');
+      const authTitle = document.getElementById('authBrandTitle');
+      const meta = document.getElementById('headerMeta');
+      const av = document.getElementById('headerAvatar');
+      const authAv = document.getElementById('authAvatar');
+
+      if (brandBtn) brandBtn.textContent = state.brandName || 'MyFamily Management';
+      if (authTitle) authTitle.textContent = state.brandName || 'MyFamily Management';
+      if (meta) meta.textContent = `${state.familyName} · ${u.name} (${u.role === 'admin' ? 'Admin' : 'Anggota'})`;
+
+      if (state.familyPhoto) {
+        const img = `<img src="${state.familyPhoto}" alt="foto" class="w-full h-full object-cover" />`;
+        if (av) av.innerHTML = img;
+        if (authAv) authAv.innerHTML = img;
+      } else {
+        const init = (state.brandName || 'MF').slice(0, 2).toUpperCase();
+        if (av) av.textContent = init;
+        if (authAv) authAv.textContent = init;
+      }
+      const tb = document.getElementById('takeoverBanner');
+      if (tb) tb.classList.toggle('hidden', !(state.adminTakeover && !isAdmin()));
+      updateSyncBadge();
+    }
+
+    function syncAuthScreen() {
+      const loggedIn = state.auth && state.auth.loggedIn;
+      document.getElementById('authScreen').classList.toggle('hidden', loggedIn);
+      document.getElementById('appShell').classList.toggle('hidden', !loggedIn);
+      updateHeader();
+      if (loggedIn) renderAll();
+    }
+
+    window.setAuthMode = (mode) => {
+      showAuthError('');
+      ['Login', 'Register', 'Invite'].forEach(k => {
+        const m = k.toLowerCase();
+        document.getElementById('authTab' + k).classList.toggle('active', mode === m);
+        document.getElementById(m + 'Box').classList.toggle('hidden', mode !== m);
+      });
+    };
+
+    window.handleEmailLogin = async () => {
+      const email = document.getElementById('loginEmail').value.trim();
+      const pass = document.getElementById('loginPass').value;
+      if (!email || !pass) return showAuthError('Masukkan email dan password.');
+      showAuthError('');
+      if (fbReady && fbAuth) {
+        try {
+          const cred = await fbAuth.signInWithEmailAndPassword(email, pass);
+          const uid = cred.user.uid;
+          const q = await fbDb.collection('families').where('memberIds', 'array-contains', uid).limit(1).get();
+          if (!q.empty) {
+            const doc = q.docs[0];
+            state = { ...createEmptyState(), ...doc.data(), familyId: doc.id, auth: { loggedIn: true, currentUserId: uid } };
+            listenFamilyDoc(doc.id);
+          } else {
+            state = createEmptyState();
+            state.auth = { loggedIn: true, currentUserId: uid };
+            state.memberIds = [uid];
+            state.roles = { [uid]: 'admin' };
+            state.members = [{ id: uid, name: email.split('@')[0], email, role: 'admin' }];
+            await pushCloudState();
+            listenFamilyDoc(state.familyId);
+          }
+          saveLocalOnly();
+          syncAuthScreen();
+          showToast('Berhasil masuk & tersinkron Cloud!');
+          return;
+        } catch (err) {
+          return showAuthError('Login gagal: ' + (err.message || 'Periksa email/password.'));
+        }
+      }
+      showAuthError('Firebase belum siap. Gunakan Mode Lokal untuk uji coba.');
+    };
+
+    window.handleGoogleLogin = async () => {
+      showAuthError('');
+      if (!fbReady || !fbAuth) return showAuthError('Firebase belum siap di lingkungan ini.');
+      try {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        const cred = await fbAuth.signInWithPopup(provider);
+        const u = cred.user;
+        const q = await fbDb.collection('families').where('memberIds', 'array-contains', u.uid).limit(1).get();
+        if (!q.empty) {
+          const doc = q.docs[0];
+          state = { ...createEmptyState(), ...doc.data(), familyId: doc.id, auth: { loggedIn: true, currentUserId: u.uid } };
+          listenFamilyDoc(doc.id);
+        } else {
+          state = createEmptyState();
+          state.auth = { loggedIn: true, currentUserId: u.uid };
+          state.memberIds = [u.uid];
+          state.roles = { [u.uid]: 'admin' };
+          state.members = [{ id: u.uid, name: u.displayName || u.email.split('@')[0], email: u.email, role: 'admin' }];
+          await pushCloudState();
+          listenFamilyDoc(state.familyId);
+        }
+        saveLocalOnly();
+        syncAuthScreen();
+        showToast('Masuk dengan Google berhasil!');
+      } catch (err) {
+        showAuthError('Google Sign-In gagal (pastikan domain diizinkan di Firebase Auth): ' + (err.message || err.code));
+      }
+    };
+
+    window.handleRegisterFamily = async () => {
+      const famName = document.getElementById('regFamName').value.trim() || 'Keluarga Utama';
+      const name = document.getElementById('regName').value.trim() || 'Admin';
+      const email = document.getElementById('regEmail').value.trim();
+      const pass = document.getElementById('regPass').value;
+      if (!email || pass.length < 6) return showAuthError('Email wajib diisi & password minimal 6 karakter.');
+      showAuthError('');
+      if (fbReady && fbAuth) {
+        try {
+          const cred = await fbAuth.createUserWithEmailAndPassword(email, pass);
+          const uid = cred.user.uid;
+          state = createEmptyState();
+          state.familyName = famName;
+          state.auth = { loggedIn: true, currentUserId: uid };
+          state.memberIds = [uid];
+          state.roles = { [uid]: 'admin' };
+          state.members = [{ id: uid, name, email, role: 'admin' }];
+          await pushCloudState();
+          listenFamilyDoc(state.familyId);
+          saveLocalOnly();
+          syncAuthScreen();
+          showToast('Keluarga baru dibuat (saldo Rp 0)!');
+          return;
+        } catch (err) {
+          return showAuthError('Pendaftaran gagal: ' + (err.message || 'Coba email lain.'));
+        }
+      }
+      showAuthError('Firebase belum siap. Gunakan Mode Lokal.');
+    };
+
+    window.handleJoinByInvite = async () => {
+      const code = document.getElementById('inviteCodeField').value.trim().toUpperCase();
+      const name = document.getElementById('inviteNameField').value.trim() || 'Anggota';
+      const email = document.getElementById('inviteEmailField').value.trim();
+      const pass = document.getElementById('invitePassField').value;
+      if (!code || !email || pass.length < 6) return showAuthError('Lengkapi kode undangan, email, & password (min 6).');
+      showAuthError('');
+      if (fbReady && fbAuth && fbDb) {
+        try {
+          let uid;
+          try {
+            const c = await fbAuth.createUserWithEmailAndPassword(email, pass);
+            uid = c.user.uid;
+          } catch (e) {
+            const c = await fbAuth.signInWithEmailAndPassword(email, pass);
+            uid = c.user.uid;
+          }
+          const q = await fbDb.collection('families').where('inviteCode', '==', code).limit(1).get();
+          if (q.empty) return showAuthError('Kode undangan tidak ditemukan di server.');
+          const doc = q.docs[0];
+          const data = doc.data();
+          const memberIds = Array.isArray(data.memberIds) ? [...new Set([...data.memberIds, uid])] : [uid];
+          const roles = { ...(data.roles || {}), [uid]: (data.roles && data.roles[uid]) || 'member' };
+          const members = Array.isArray(data.members) ? [...data.members] : [];
+          if (!members.some(m => m.id === uid)) members.push({ id: uid, name, email, role: roles[uid] });
+          await doc.ref.set({ memberIds, roles, members }, { merge: true });
+          state = { ...createEmptyState(), ...data, memberIds, roles, members, familyId: doc.id, auth: { loggedIn: true, currentUserId: uid } };
+          listenFamilyDoc(doc.id);
+          saveLocalOnly();
+          syncAuthScreen();
+          showToast('Berhasil bergabung ke ' + state.familyName);
+          return;
+        } catch (err) {
+          return showAuthError('Gagal bergabung: ' + (err.message || err.code));
+        }
+      }
+      showAuthError('Sinkronisasi server tidak tersedia. Gunakan Mode Lokal.');
+    };
+
+    window.handleLocalGuestMode = () => {
+      state.auth.loggedIn = true;
+      saveLocalOnly();
+      syncAuthScreen();
+      showToast('Berjalan di Mode Lokal (Offline)');
+    };
+
+    window.logoutSession = async () => {
+      try { if (unsubFamily) { unsubFamily(); unsubFamily = null; } } catch (e) {}
+      try { if (fbReady && fbAuth) await fbAuth.signOut(); } catch (e) {}
+      state.auth.loggedIn = false;
+      cloudOnline = false;
+      saveLocalOnly();
+      syncAuthScreen();
+    };
+
+    window.installPwaApp = async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice.outcome === 'accepted') showToast('Aplikasi sedang di-install...');
+        deferredInstallPrompt = null;
+      } else {
+        showToast('Di Chrome HP: ketuk menu ⋮ → Tambahkan ke layar utama / Install app');
+      }
+    };
+
+    window.switchTab = (tab) => {
+      activeTab = tab;
+      activeSubmenu = null;
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      renderAll();
+    };
+
+    window.openSubmenu = (sub) => { activeSubmenu = sub; renderAll(); };
+    window.toggleHideBalances = () => { state.hideBalances = !state.hideBalances; safeSaveState(); };
+
+    function renderAll() {
+      const area = document.getElementById('viewArea');
+      if (!area) return;
+      const t = calcTotals();
+      if (activeTab === 'beranda') return renderBeranda(area, t);
+      if (activeTab === 'keuangan') {
+        if (!activeSubmenu) return renderKeuanganHub(area, t);
+        if (activeSubmenu === 'transaksi') return renderTransaksi(area);
+        if (activeSubmenu === 'anggaran') return renderAnggaran(area);
+        if (activeSubmenu === 'utang') return renderUtang(area);
+        if (activeSubmenu === 'goal') return renderGoal(area);
+        if (activeSubmenu === 'aset') return renderAset(area, t);
+        if (activeSubmenu === 'alokasi') return renderAlokasi(area, t);
+        if (activeSubmenu === 'wallet') return renderWallet(area);
+        if (activeSubmenu === 'rutin') return renderRutin(area);
+        if (activeSubmenu === 'laporan') return renderLaporan(area, t);
+        if (activeSubmenu === 'cicilan') return renderCicilan(area);
+        if (activeSubmenu === 'pendidikan') return renderPendidikan(area);
+        if (activeSubmenu === 'groceries') return renderGroceries(area);
+      }
+      if (activeTab === 'kalender') return renderKalender(area);
+      if (activeTab === 'berdua') return renderBerdua(area);
+      if (activeTab === 'lainnya') return renderLainnya(area);
+    }
+
+    function backKeuangan() {
+      return `<button onclick="openSubmenu(null)" class="btn-ghost text-xs mb-2">← Kembali ke Keuangan</button>`;
+    }
+
+    function txItemHtml(tx) {
+      const m = state.members.find(x => x.id === tx.memberId) || { name: '?' };
+      const w = state.wallets.find(x => x.id === tx.walletId) || { name: 'Wallet' };
+      const isIn = tx.type === 'income';
+      return `
+        <div class="flex items-center justify-between gap-2 p-3 rounded-xl border border-[#e2dcd0] bg-white">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-full bg-[#9c6268] text-white font-bold text-xs flex items-center justify-center shrink-0">${m.name[0].toUpperCase()}</div>
+            <div class="min-w-0">
+              <div class="text-sm font-semibold truncate">${tx.title}</div>
+              <div class="text-[11px] text-[#666c61] truncate">${tx.category} · ${tx.date} · ${m.name}</div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-sm font-bold" style="color:${isIn ? 'var(--income)' : 'var(--expense)'}">${isIn ? '+' : '-'}${fmtRp(tx.amount)}</div>
+            <div class="text-[11px] text-[#666c61]">${w.name}</div>
+          </div>
+        </div>`;
+    }
+
+    function renderBeranda(area, t) {
+      const todayAgendas = state.agendas.filter(a => a.date === calSelectedDate);
+      const dueCount = state.agendas.filter(a => !a.done).length;
+      const quickTiles = [
+        ['Keuangan', '#b68d2c', 'wallet', "switchTab('keuangan')"],
+        ['Kalender', '#4b7b7c', 'cal', "switchTab('kalender')"],
+        ['Maintenance', '#b67a3b', 'wrench', "calFilter='Jadwal Maintenance'; switchTab('kalender')"],
+        ['Jurnal Keluarga', '#9c5c6b', 'book', "switchTab('berdua')"],
+        ['Laporan Keuangan', '#5f6f94', 'trend', "switchTab('keuangan'); openSubmenu('laporan')"],
+        ['Bantuan & FAQ', '#4c7c6e', 'help', "switchTab('lainnya')"]
+      ];
+      area.innerHTML = `
+        <div class="card-dark p-4">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="text-xs text-[#d6e3d8]">Selamat datang, ${state.familyName}</div>
+              <div class="text-2xl font-extrabold mt-1 tracking-tight">${fmtRp(t.netWorth)}</div>
+              <div class="text-xs text-[#d6e3d8] mt-1">Kekayaan Bersih · Saldo Aktif ${fmtRp(t.cashBalance)}</div>
+            </div>
+            <button onclick="toggleHideBalances()" class="text-xs px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white font-semibold shrink-0">
+              ${state.hideBalances ? 'Tampilkan' : 'Sembunyikan'}
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          ${quickTiles.map(([label, col, ic, act]) => `
+            <button onclick="${act}" class="card p-3 flex flex-col items-center gap-2 text-xs font-semibold text-center">
+              <span class="w-10 h-10 rounded-xl text-white flex items-center justify-center" style="background:${col}">${iconSvg(ic)}</span>
+              <span class="leading-tight">${label}</span>
+            </button>`).join('')}
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="card p-3">
+            <div class="text-[11px] text-[#666c61]">Pemasukan (${txFilter.month})</div>
+            <div class="text-base font-extrabold mt-1" style="color:var(--income)">+${fmtRp(t.incomeMonth)}</div>
+          </div>
+          <div class="card p-3">
+            <div class="text-[11px] text-[#666c61]">Belanja (${txFilter.month})</div>
+            <div class="text-base font-extrabold mt-1" style="color:var(--expense)">-${fmtRp(t.expenseMonth)}</div>
+          </div>
+        </div>
+
+        <div class="card p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold">Agenda Hari Ini (${calSelectedDate})</h3>
+            <button onclick="openAgendaModal()" class="btn-primary text-xs py-1.5 px-3">+ Agenda</button>
+          </div>
+          ${todayAgendas.length ? todayAgendas.map(a => `
+            <div onclick="toggleAgenda('${a.id}')" class="flex items-center justify-between p-2.5 rounded-xl bg-[#efeae0] cursor-pointer">
+              <div>
+                <div class="text-sm font-semibold ${a.done ? 'line-through text-[#666c61]' : ''}">${a.title}</div>
+                <div class="text-[11px] text-[#666c61]">${a.category} · ${a.owner}</div>
+              </div>
+              <span class="pill">${a.done ? 'Selesai' : 'Aktif'}</span>
+            </div>`).join('') : '<div class="text-xs text-[#666c61]">Belum ada agenda hari ini.</div>'}
+          <div class="text-xs text-[#666c61]">Akan jatuh tempo: <strong>${dueCount}</strong> agenda</div>
+        </div>
+
+        <div class="card p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold">Transaksi Terbaru</h3>
+            <button onclick="switchTab('keuangan'); openSubmenu('transaksi');" class="text-xs font-semibold text-[#2f4f36]">Lihat semua →</button>
+          </div>
+          ${state.transactions.length ? state.transactions.slice(0, 4).map(txItemHtml).join('') : '<div class="text-xs text-[#666c61]">Belum ada transaksi. Ketuk tombol + emas untuk mencatat.</div>'}
+        </div>
+      `;
+    }
+
+    function renderKeuanganHub(area, t) {
+      const items = [
+        ['transaksi', 'Transaksi', '#262925', 'receipt'],
+        ['anggaran', 'Anggaran & Kategori', '#b68d2c', 'grid'],
+        ['utang', 'Utang Piutang', '#9d5a53', 'handshake'],
+        ['goal', 'Goal & Tabungan', '#587c5a', 'target'],
+        ['aset', 'Aset & Investasi', '#5f6f94', 'trend'],
+        ['alokasi', 'Alokasi', '#437375', 'pie'],
+        ['wallet', 'Wallet & Transfer', '#425d73', 'swap'],
+        ['rutin', 'Transaksi Rutin', '#b67a3b', 'repeat'],
+        ['laporan', 'Laporan', '#7e803e', 'doc']
+      ];
+      area.innerHTML = `
+        <div class="card-dark p-4">
+          <div class="text-[11px] uppercase tracking-wider text-[#d6e3d8]">Neraca Keluarga</div>
+          <div class="text-2xl font-extrabold mt-1">${fmtRp(t.netWorth)}</div>
+          <div class="text-xs text-[#d6e3d8] mt-1">Harta ${fmtRp(t.cashBalance + t.assetsValue)} · Utang ${fmtRp(t.debtOwed)}</div>
+        </div>
+        <div class="grid grid-cols-3 gap-2.5">
+          ${items.map(([id, label, col, ic]) => `
+            <button onclick="openSubmenu('${id}')" class="card p-3 flex flex-col items-center gap-2 text-xs font-semibold text-center">
+              <span class="w-10 h-10 rounded-xl text-white flex items-center justify-center" style="background:${col}">${iconSvg(ic)}</span>
+              <span class="leading-tight">${label}</span>
+            </button>`).join('')}
+        </div>
+        <div class="card p-4 space-y-2.5">
+          <h3 class="text-sm font-bold">Alat Bantu Keuangan</h3>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="openSubmenu('cicilan')" class="btn-ghost text-xs">Simulasi Cicilan / KPR</button>
+            <button onclick="openSubmenu('pendidikan')" class="btn-ghost text-xs">Dana Pendidikan</button>
+            <button onclick="openSubmenu('groceries')" class="btn-ghost text-xs">Groceries</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTransaksi(area) {
+      const list = state.transactions.filter(t => {
+        if (txFilter.month && !t.date.startsWith(txFilter.month)) return false;
+        if (txFilter.wallet !== 'ALL' && t.walletId !== txFilter.wallet) return false;
+        if (txFilter.search && !`${t.title} ${t.category} ${t.place || ''}`.toLowerCase().includes(txFilter.search.toLowerCase())) return false;
+        return true;
+      });
+      area.innerHTML = `${backKeuangan()}
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-base font-bold">Transaksi</h2>
+            <input type="month" value="${txFilter.month}" onchange="txFilter.month=this.value; renderAll();" class="w-auto text-xs py-1.5" />
+          </div>
+          <div class="flex gap-1.5 overflow-x-auto pb-1">
+            <button class="pill ${txFilter.wallet==='ALL'?'active':''}" onclick="txFilter.wallet='ALL'; renderAll();">Semua</button>
+            ${state.wallets.map(w => `<button class="pill ${txFilter.wallet===w.id?'active':''}" onclick="txFilter.wallet='${w.id}'; renderAll();">${w.name}</button>`).join('')}
+          </div>
+          <input placeholder="Cari transaksi..." value="${txFilter.search}" oninput="txFilter.search=this.value; renderAll();" />
+          <div class="space-y-2">${list.length ? list.map(txItemHtml).join('') : '<div class="text-xs text-[#666c61]">Belum ada transaksi pada filter ini.</div>'}</div>
+        </div>`;
+    }
+
+    function renderAnggaran(area) {
+      const cats = state.categories[budgetMode] || [];
+      area.innerHTML = `${backKeuangan()}
+        <div class="card p-4 space-y-3">
+          <div class="flex gap-2">
+            <button class="pill ${budgetMode==='expense'?'active':''}" onclick="budgetMode='expense'; renderAll();">Pengeluaran</button>
+            <button class="pill ${budgetMode==='income'?'active':''}" onclick="budgetMode='income'; renderAll();">Pemasukan</button>
+          </div>
+          <div class="flex gap-2">
+            <input id="newCatInput" placeholder="Nama kategori baru..." />
+            <button class="btn-primary text-xs shrink-0" onclick="addCategory()">+ Tambah</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            ${cats.map(cat => {
+              const total = state.transactions.filter(t => t.category === cat && t.date.startsWith(txFilter.month)).reduce((s, t) => s + Number(t.amount || 0), 0);
+              const budget = state.budgets[cat] || 0;
+              const pct = budget ? Math.min(100, Math.round((total / budget) * 100)) : 0;
+              return `<div class="p-3 rounded-xl bg-[#efeae0] space-y-1">
+                <div class="text-xs font-bold">${cat}</div>
+                <div class="text-sm font-extrabold">${fmtRp(total)}</div>
+                ${budgetMode==='expense' ? `<div class="text-[11px] text-[#666c61]">Jatah: ${fmtRp(budget)}</div><div class="progress"><div style="width:${pct}%"></div></div>` : ''}
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+    }
+
+    function renderUtang(area) {
+      const pay = state.debts.filter(d => d.direction === 'payable').reduce((s, d) => s + Math.max(0, d.total - d.paid), 0);
+      const rec = state.debts.filter(d => d.direction === 'receivable').reduce((s, d) => s + Math.max(0, d.total - d.paid), 0);
+      area.innerHTML = `${backKeuangan()}
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="card p-3"><div class="text-xs text-[#666c61]">Saya Berutang</div><div class="text-lg font-extrabold" style="color:var(--expense)">${fmtRp(pay)}</div></div>
+          <div class="card p-3"><div class="text-xs text-[#666c61]">Berutang ke Saya</div><div class="text-lg font-extrabold" style="color:var(--income)">${fmtRp(rec)}</div></div>
+        </div>
+        <div class="card p-4 space-y-2.5">
+          <div class="flex items-center justify-between"><h2 class="text-base font-bold">Daftar Utang Piutang</h2><button class="btn-primary text-xs" onclick="openDebtModal()">+ Tambah</button></div>
+          ${state.debts.length ? state.debts.map(d => {
+            const pct = d.total ? Math.min(100, Math.round((d.paid / d.total) * 100)) : 0;
+            return `<div class="p-3 rounded-xl border border-[#e2dcd0] flex items-center justify-between gap-2">
+              <div class="flex-1">
+                <div class="text-sm font-bold">${d.person} <span class="pill ml-1">${d.direction === 'receivable' ? 'Piutang' : 'Utang'}</span></div>
+                <div class="progress my-1.5"><div style="width:${pct}%"></div></div>
+                <div class="text-[11px] text-[#666c61]">Sisa ${fmtRp(d.total - d.paid)} dari ${fmtRp(d.total)}</div>
+              </div>
+              <button class="btn-ghost text-xs shrink-0" onclick="payDebt('${d.id}')">Cicil 100rb</button>
+            </div>`;
+          }).join('') : '<div class="text-xs text-[#666c61]">Tidak ada catatan utang atau piutang.</div>'}
+        </div>`;
+    }
+
+    function renderGoal(area) {
+      area.innerHTML = `${backKeuangan()}
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between"><h2 class="text-base font-bold">Goal & Tabungan</h2><button class="btn-primary text-xs" onclick="openGoalModal()">+ Tambah Goal</button></div>
+          <div class="grid grid-cols-2 gap-2.5">
+            ${state.goals.length ? state.goals.map(g => {
+              const pct = g.target ? Math.min(100, Math.round((g.saved / g.target) * 100)) : 0;
+              return `<div class="p-3 rounded-xl bg-[#efeae0] space-y-1.5">
+                <div class="text-xs font-bold">${g.name}</div>
+                <div class="text-lg font-extrabold">${pct}%</div>
+                <div class="progress"><div style="width:${pct}%"></div></div>
+                <div class="text-[11px] text-[#666c61]">${fmtRp(g.saved)} / ${fmtRp(g.target)}</div>
+                <button class="btn-ghost w-full text-xs py-1.5" onclick="addGoalSaving('${g.id}')">+ Nabung 500rb</button>
+              </div>`;
+            }).join('') : '<div class="text-xs text-[#666c61] col-span-2">Belum ada target tabungan.</div>'}
+          </div>
+        </div>`;
+    }
+
+    function renderAset(area, t) {
+      const modal = state.assets.reduce((s, a) => s + Number(a.modal || 0), 0);
+      const diff = t.assetsValue - modal;
+      area.innerHTML = `${backKeuangan()}
+        <div class="card-dark p-4">
+          <div class="text-xs text-[#d6e3d8]">TOTAL NILAI ASET</div>
+          <div class="text-2xl font-extrabold mt-1">${fmtRp(t.assetsValue)}</div>
+          <div class="text-xs text-[#d6e3d8] mt-1">Modal ${fmtRp(modal)} · ${diff >= 0 ? 'Untung' : 'Rugi'} ${fmtRp(Math.abs(diff))}</div>
+        </div>
+        <div class="card p-4 space-y-2.5">
+          <div class="flex items-center justify-between"><h2 class="text-base font-bold">Daftar Aset</h2><button class="btn-primary text-xs" onclick="openAssetModal()">+ Tambah Aset</button></div>
+          ${state.assets.length ? state.assets.map(a => `
+            <div class="flex items-center justify-between p-3 rounded-xl border border-[#e2dcd0]">
+              <div><div class="text-sm font-bold">${a.name}</div><div class="text-[11px] text-[#666c61]">${a.group} · Modal ${fmtRp(a.modal)}</div></div>
+              <div class="text-sm font-bold">${fmtRp(a.value)}</div>
+            </div>`).join('') : '<div class="text-xs text-[#666c61]">Belum ada aset yang tercatat.</div>'}
+        </div>`;
+    }
+
+    function renderAlokasi(area, t) {
+      const base = allocIncome || t.incomeMonth;
+      const sum = state.allocations.reduce((s, a) => s + Number(a.pct || 0), 0);
+      area.innerHTML = `${backKeuangan()}
+        <div class="card p-4 space-y-3">
+          <h2 class="text-base font-bold">Alokasi Pendapatan</h2>
+          <div class="flex gap-2">
+            <input type="number" value="${base}" oninput="allocIncome=Number(this.value)||0; renderAll();" />
+            <button class="btn-ghost text-xs shrink-0" onclick="allocIncome=${t.incomeMonth}; renderAll();">Pakai bulan ini</button>
+          </div>
+          ${state.allocations.map(a => `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#efeae0]">
+              <div class="text-xs font-bold flex items-center gap-2"><span class="w-3 h-3 rounded-full inline-block" style="background:${a.color}"></span>${a.name}</div>
+              <div class="flex items-center gap-2">
+                <input type="number" value="${a.pct}" onchange="updateAllocPct('${a.id}', this.value)" class="w-16 py-1 px-2 text-xs text-right" />
+                <span class="text-xs">%</span>
+                <span class="text-xs font-bold w-24 text-right">${fmtRp(Math.round(base * a.pct / 100))}</span>
+              </div>
+            </div>`).join('')}
+          <div class="flex justify-between text-xs font-bold">
+            <span>Total Proporsi: ${sum}%</span>
+            <span style="color:${sum===100?'var(--income)':'var(--expense)'}">${sum===100?'Pas 100%':'Sesuaikan ke 100%'}</span>
+          </div>
+        </div>`;
+    }
+
+    function renderWallet(area) {
+      area.innerHTML = `${backKeuangan()}
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between"><h2 class="text-base font-bold">Wallet & Transfer</h2><button class="btn-accent text-xs" onclick="openTransferModal()">Transfer</button></div>
+          <div class="grid grid-cols-2 gap-2.5">
+            ${state.wallets.map(w => `
+              <div class="p-3 rounded-xl bg-[#efeae0]">
+                <div class="text-xs font-bold">${w.name} <span class="text-[10px] font-normal text-[#666c61]">(${w.type})</span></div>
+                <div class="text-lg font-extrabold mt-1">${fmtRp(w.balance)}</div>
+              </div>`).join('')}
+          </div>
+        </div>`;
+    }
+
+    function renderRutin(area) {
+      area.innerHTML = `${backKeuangan()}
+        <div class="card p-4 space-y-2.5">
+          <div class="flex items-center justify-between"><h2 class="text-base font-bold">Transaksi Rutin</h2><button class="btn-primary text-xs" onclick="openRecurringModal()">+ Tambah</button></div>
+          ${state.recurring.length ? state.recurring.map(r => `
+            <div class="flex items-center justify-between p-3 rounded-xl border border-[#e2dcd0]">
+              <div><div class="text-sm font-bold">${r.name}</div><div class="text-[11px] text-[#666c61]">${r.interval}</div></div>
+              <button class="btn-ghost text-xs" onclick="runRecurring('${r.id}')">Catat ${fmtRp(r.amount)}</button>
+            </div>`).join('') : '<div class="text-xs text-[#666c61]">Belum ada tagihan atau pemasukan rutin.</div>'}
+        </div>`;
+    }
+
+    function renderLaporan(area, t) {
+      const months = ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'].slice(-reportMonths);
+      const maxVal = Math.max(1, ...months.map(m => {
+        const inc = state.transactions.filter(x => x.type === 'income' && x.date.startsWith(m)).reduce((s, x) => s + Number(x.amount || 0), 0);
+        const exp = state.transactions.filter(x => x.type === 'expense' && x.date.startsWith(m)).reduce((s, x) => s + Number(x.amount || 0), 0);
+        return Math.max(inc, exp);
+      }));
+      area.innerHTML = `${backKeuangan()}
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold">Laporan Keuangan</h2>
+            <div class="flex gap-1 items-center">
+              <button class="btn-ghost py-1 px-2.5 text-xs" onclick="reportMonths=Math.max(3,reportMonths-1); renderAll();">-</button>
+              <span class="text-xs font-bold px-1">${reportMonths} bln</span>
+              <button class="btn-ghost py-1 px-2.5 text-xs" onclick="reportMonths=Math.min(6,reportMonths+1); renderAll();">+</button>
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button class="pill ${reportSub==='cashflow'?'active':''}" onclick="reportSub='cashflow'; renderAll();">Arus Kas</button>
+            <button class="pill ${reportSub==='wealth'?'active':''}" onclick="reportSub='wealth'; renderAll();">Kekayaan</button>
+          </div>
+          ${reportSub==='cashflow' ? `
+            <div class="space-y-1.5 text-sm">
+              <div class="flex justify-between p-2.5 rounded-xl bg-[#efeae0]"><span>Total Pemasukan</span><strong style="color:var(--income)">${fmtRp(t.incomeMonth)}</strong></div>
+              <div class="flex justify-between p-2.5 rounded-xl bg-[#efeae0]"><span>Total Pengeluaran</span><strong style="color:var(--expense)">${fmtRp(t.expenseMonth)}</strong></div>
+              <div class="flex justify-between p-2.5 rounded-xl border border-[#e2dcd0]"><span>Arus Kas Bersih</span><strong>${fmtRp(t.incomeMonth - t.expenseMonth)}</strong></div>
+            </div>` : `<div class="flex justify-between p-3 rounded-xl bg-[#efeae0] text-sm"><span>Kekayaan Bersih</span><strong>${fmtRp(t.netWorth)}</strong></div>`}
+          <div class="text-xs font-bold pt-1">Grafik Batang 6 Bulan (Pemasukan vs Pengeluaran)</div>
+          <div class="bars-wrap">
+            ${months.map(m => {
+              const inc = state.transactions.filter(x => x.type === 'income' && x.date.startsWith(m)).reduce((s, x) => s + Number(x.amount || 0), 0);
+              const exp = state.transactions.filter(x => x.type === 'expense' && x.date.startsWith(m)).reduce((s, x) => s + Number(x.amount || 0), 0);
+              const hIn = inc > 0 ? Math.max(8, Math.round((inc / maxVal) * 105)) : 2;
+              const hOut = exp > 0 ? Math.max(8, Math.round((exp / maxVal) * 105)) : 2;
+              return `<div class="bar-col"><div class="bar-pair"><div class="w-3 rounded-t" style="height:${hIn}px;background:var(--income)"></div><div class="w-3 rounded-t" style="height:${hOut}px;background:var(--expense)"></div></div><span class="text-[10px] text-[#666c61]">${m.slice(5)}</span></div>`;
+            }).join('')}
+          </div>
+          <div class="flex gap-4 text-[11px] text-[#666c61]">
+            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm inline-block" style="background:var(--income)"></i> Pemasukan</span>
+            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm inline-block" style="background:var(--expense)"></i> Pengeluaran</span>
+          </div>
+        </div>`;
+    }
+
+    function renderCicilan(area) {
+      area.innerHTML = `${backKeuangan()}
+        <div class="card p-4 space-y-3">
+          <h2 class="text-base font-bold">Simulasi Cicilan / KPR</h2>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div><label class="text-[11px] text-[#666c61]">Pokok Pinjaman (Rp)</label><input id="simP" type="number" value="400000000" oninput="calcLoan()" /></div>
+            <div><label class="text-[11px] text-[#666c61]">Tenor (bulan)</label><input id="simN" type="number" value="240" oninput="calcLoan()" /></div>
+            <div><label class="text-[11px] text-[#666c61]">Bunga/thn (%)</label><input id="simR" type="number" step="0.1" value="6.5" oninput="calcLoan()" /></div>
+            <div><label class="text-[11px] text-[#666c61]">Jenis</label><select id="simT" onchange="calcLoan()"><option value="flat">Flat</option><option value="annuity">Anuitas</option></select></div>
+          </div>
+          <div id="simRes" class="p-3 rounded-xl bg-[#efeae0]"></div>
+        </div>`;
+      calcLoan();
+    }
+    window.calcLoan = () => {
+      const p = Number(document.getElementById('simP')?.value || 0);
+      const n = Math.max(1, Number(document.getElementById('simN')?.value || 1));
+      const r = Number(document.getElementById('simR')?.value || 0) / 100 / 12;
+      const type = document.getElementById('simT')?.value || 'flat';
+      const monthly = type === 'flat' ? (p / n) + (p * r) : (r === 0 ? p / n : (p * r) / (1 - Math.pow(1 + r, -n)));
+      const el = document.getElementById('simRes');
+      if (el) el.innerHTML = `<div class="text-xs text-[#666c61]">Estimasi Cicilan / Bulan</div><div class="text-xl font-extrabold">${fmtRp(Math.round(monthly))}</div>`;
+    };
+
+    function renderPendidikan(area) {
+      area.innerHTML = `${backKeuangan()}
+        <div class="card p-4 space-y-3">
+          <h2 class="text-base font-bold">Kalkulator Dana Pendidikan</h2>
+          <div class="grid grid-cols-3 gap-2">
+            <div><label class="text-[11px] text-[#666c61]">Biaya Kini</label><input id="eduC" type="number" value="50000000" oninput="calcEdu()" /></div>
+            <div><label class="text-[11px] text-[#666c61]">Thn Lagi</label><input id="eduY" type="number" value="4" oninput="calcEdu()" /></div>
+            <div><label class="text-[11px] text-[#666c61]">Inflasi %</label><input id="eduI" type="number" value="10" oninput="calcEdu()" /></div>
+          </div>
+          <div id="eduRes" class="p-3 rounded-xl bg-[#efeae0]"></div>
+          <button class="btn-accent text-xs w-full" onclick="eduToGoal()">Jadikan Target Goal</button>
+        </div>`;
+      calcEdu();
+    }
+    window.calcEdu = () => {
+      const c = Number(document.getElementById('eduC')?.value || 0);
+      const y = Number(document.getElementById('eduY')?.value || 0);
+      const inf = Number(document.getElementById('eduI')?.value || 0) / 100;
+      const fv = Math.round(c * Math.pow(1 + inf, y));
+      const el = document.getElementById('eduRes');
+      if (el) el.innerHTML = `<div class="text-xs text-[#666c61]">Proyeksi Biaya</div><div class="text-xl font-extrabold">${fmtRp(fv)}</div>`;
+      return fv;
+    };
+    window.eduToGoal = () => {
+      const fv = calcEdu();
+      state.goals.push({ id: 'g_' + Date.now(), kind: 'Pendidikan Anak', name: 'Dana Pendidikan', target: fv, saved: 0, includeNetWorth: true });
+      safeSaveState('Ditambahkan ke Goal');
+      openSubmenu('goal');
+    };
+
+    function renderGroceries(area) {
+      area.innerHTML = `${backKeuangan()}
+        <div class="card p-4 space-y-3">
+          <div class="flex gap-1.5">
+            <button class="pill ${groceryTab==='list'?'active':''}" onclick="groceryTab='list'; renderAll();">Daftar Belanja</button>
+            <button class="pill ${groceryTab==='history'?'active':''}" onclick="groceryTab='history'; renderAll();">Riwayat</button>
+            <button class="pill ${groceryTab==='routine'?'active':''}" onclick="groceryTab='routine'; renderAll();">Rutin</button>
+          </div>
+          ${groceryTab==='list' ? `
+            ${state.groceries.sections.map(sec => `
+              <div class="p-3 rounded-xl bg-[#efeae0] space-y-1">
+                <div class="flex justify-between items-center"><strong class="text-xs">${sec}</strong><button class="btn-ghost text-[11px] py-1 px-2" onclick="addGroceryItem('${sec}')">+ Item</button></div>
+                ${state.groceries.items.filter(i => i.sec === sec).map(i => `<div class="text-xs">• ${i.name}</div>`).join('') || '<div class="text-[11px] text-[#666c61]">Kosong</div>'}
+              </div>`).join('')}
+            <button class="btn-primary text-xs w-full" onclick="finishShopping()">✓ Selesai Belanja</button>
+          ` : groceryTab==='history' ? (state.groceries.history.map(h => `<div class="flex justify-between p-2.5 rounded-xl bg-[#efeae0] text-xs"><strong>${h.date}</strong><span>${h.count} item</span></div>`).join('') || '<div class="text-xs text-[#666c61]">Belum ada riwayat belanja.</div>')
+          : `<button class="btn-primary text-xs" onclick="addRoutineGrocery()">+ Tambah Barang Rutin</button>
+            ${state.groceries.routines.map(r => `<div class="flex justify-between p-2.5 rounded-xl bg-[#efeae0] text-xs"><strong>${r.name}</strong><span>~${r.days} hari</span></div>`).join('') || '<div class="text-xs text-[#666c61]">Belum ada barang rutin.</div>'}`}
+        </div>`;
+    }
+
+    function renderKalender(area) {
+      const days = Array.from({ length: 31 }, (_, i) => i + 1);
+      const list = state.agendas.filter(a => a.date === calSelectedDate && (calFilter === 'ALL' || a.category === calFilter));
+      area.innerHTML = `
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between"><h2 class="text-base font-bold">Kalender · Des 2026</h2><button class="btn-accent text-xs" onclick="openAgendaModal()">+ Agenda</button></div>
+          <div class="grid grid-cols-7 gap-1 text-center">
+            ${days.map(d => {
+              const iso = `2026-12-${String(d).padStart(2, '0')}`;
+              const has = state.agendas.some(a => a.date === iso);
+              return `<button onclick="calSelectedDate='${iso}'; renderAll();" class="py-1.5 rounded-lg text-xs border ${calSelectedDate===iso?'bg-[#2f4f36] text-white border-[#2f4f36]':'bg-white border-[#e2dcd0]'}">${d}${has?'<span class="block text-[8px] leading-none">•</span>':''}</button>`;
+            }).join('')}
+          </div>
+          <div class="flex gap-1.5 overflow-x-auto">
+            <button class="pill ${calFilter==='ALL'?'active':''}" onclick="calFilter='ALL'; renderAll();">Semua</button>
+            <button class="pill ${calFilter==='Jadwal Maintenance'?'active':''}" onclick="calFilter='Jadwal Maintenance'; renderAll();">Jadwal Maintenance</button>
+            <button class="pill ${calFilter==='Jadwal Bayar'?'active':''}" onclick="calFilter='Jadwal Bayar'; renderAll();">Jadwal Bayar</button>
+          </div>
+          ${list.length ? list.map(a => `
+            <div onclick="toggleAgenda('${a.id}')" class="flex justify-between items-center p-3 rounded-xl bg-[#efeae0] cursor-pointer">
+              <div><div class="text-sm font-bold ${a.done?'line-through text-[#666c61]':''}">${a.title}</div><div class="text-[11px] text-[#666c61]">${a.category} · ${a.reminder} · ${a.owner}</div></div>
+              <span class="pill">${a.done?'Selesai':'Aktif'}</span>
+            </div>`).join('') : '<div class="text-xs text-[#666c61]">Tidak ada agenda pada tanggal ini.</div>'}
+        </div>`;
+    }
+
+    function renderBerdua(area) {
+      const ref = (state.reflections['2026-12'] || {})[state.auth.currentUserId] || {};
+      area.innerHTML = `
+        <div class="card p-4 space-y-2.5">
+          <div class="flex items-center justify-between"><h2 class="text-base font-bold">Jurnal Keluarga</h2><button class="btn-primary text-xs" onclick="openJournalModal()">+ Tulis Jurnal</button></div>
+          ${state.journals.length ? state.journals.map(j => `
+            <div class="p-3 rounded-xl bg-[#efeae0] space-y-1">
+              <div class="text-[11px] font-bold text-[#666c61]">${j.date}</div>
+              <div class="text-sm">${j.text}</div>
+              ${j.photo ? `<img src="${j.photo}" class="max-w-[200px] rounded-xl mt-1" />` : ''}
+            </div>`).join('') : '<div class="text-xs text-[#666c61]">Belum ada jurnal tertulis.</div>'}
+        </div>
+        <div class="card p-4 space-y-2.5">
+          <h2 class="text-base font-bold">Reflections (Bulan Ini)</h2>
+          <input id="refG" placeholder="Hal yang paling disyukuri..." value="${ref.grateful || ''}" />
+          <input id="refI" placeholder="Hal yang ingin diperbaiki bersama..." value="${ref.improve || ''}" />
+          <button class="btn-primary text-xs" onclick="saveReflection()">Simpan Refleksi</button>
+        </div>`;
+    }
+
+    function renderLainnya(area) {
+      const adminOk = hasAdminAccess();
+      area.innerHTML = `
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <h2 class="text-base font-bold">Profil Keluarga & Akses</h2>
+              <div class="text-xs text-[#666c61]">Kode Undangan: <strong class="text-[#2f4f36]">${state.inviteCode}</strong></div>
+            </div>
+            <div class="flex gap-1.5 shrink-0">
+              <button onclick="copyInviteCode()" class="btn-ghost text-xs py-1.5 px-2.5">Salin Kode</button>
+              <button onclick="openBrandModal()" class="btn-ghost text-xs py-1.5 px-2.5">Edit</button>
+            </div>
+          </div>
+
+          <button onclick="toggleTakeover()" ${!isAdmin() ? 'disabled' : ''} class="${state.adminTakeover ? 'btn-accent' : 'btn-ghost'} w-full text-xs">
+            ${state.adminTakeover ? 'Ambil Alih Kontrol Admin: AKTIF (Anggota Terkunci)' : 'Ambil Alih Kontrol Admin'}
+          </button>
+
+          <div class="space-y-2">
+            ${state.members.map(m => `
+              <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#efeae0]">
+                <div class="min-w-0">
+                  <div class="text-sm font-bold truncate">${m.name} <span class="pill ml-1">${m.role==='admin'?'Admin':'Anggota'}</span></div>
+                  <div class="text-[11px] text-[#666c61] truncate">${m.email}</div>
+                </div>
+                <div class="flex gap-1 shrink-0">
+                  <button class="btn-ghost text-[11px] py-1 px-2" ${!adminOk?'disabled':''} onclick="toggleMemberRole('${m.id}')">${m.role==='admin'?'Turunkan':'Jadikan Admin'}</button>
+                  ${m.id !== state.auth.currentUserId ? `<button class="btn-danger text-[11px] py-1 px-2" ${!adminOk?'disabled':''} onclick="removeMember('${m.id}')">Hapus</button>` : ''}
+                </div>
+              </div>`).join('')}
+          </div>
+          ${adminOk ? `<div class="flex gap-2"><input id="nmName" placeholder="Nama..." /><input id="nmEmail" placeholder="Email..." /><button class="btn-primary text-xs shrink-0" onclick="addMember()">+ Tambah</button></div>` : ''}
+        </div>
+
+        <div class="card p-4 space-y-2.5">
+          <h2 class="text-base font-bold">Aplikasi, Backup & Reset</h2>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="installPwaApp()" class="btn-primary text-xs">Install Aplikasi (PWA)</button>
+            <button onclick="exportBackup()" class="btn-ghost text-xs">Export JSON</button>
+            <button onclick="resetToZero()" ${!adminOk?'disabled':''} class="btn-danger text-xs">Reset Semua ke Nol (0)</button>
+            <button onclick="loadDemoData()" ${!adminOk?'disabled':''} class="btn-ghost text-xs">Muat Data Contoh</button>
+            <button onclick="logoutSession()" class="btn-ghost text-xs">Logout</button>
+          </div>
+          <p class="text-[11px] text-[#666c61]">Pengguna baru otomatis mulai dari <strong>Rp 0</strong>. Reset Semua ke Nol (0) mengosongkan seluruh transaksi, saldo, aset, utang, agenda, dan jurnal secara permanen di perangkat & cloud.</p>
+        </div>`;
+    }
+
+    // MODALS & ACTIONS
+    function openModal(html) {
+      document.getElementById('modalContent').innerHTML = html;
+      document.getElementById('modalBackdrop').classList.remove('hidden');
+    }
+    window.closeModal = () => document.getElementById('modalBackdrop').classList.add('hidden');
+
+    window.copyInviteCode = () => {
+      try {
+        const inp = document.createElement('input');
+        inp.value = state.inviteCode;
+        document.body.appendChild(inp);
+        inp.select();
+        document.execCommand('copy');
+        document.body.removeChild(inp);
+        showToast('Kode disalin: ' + state.inviteCode);
+      } catch (e) {
+        showToast('Kode: ' + state.inviteCode);
+      }
+    };
+
+    window.openBrandModal = () => {
+      if (!hasAdminAccess()) return showToast('Hanya Admin yang dapat mengubah profil.');
+      openModal(`
+        <h2 class="text-base font-bold mb-3">Edit Identitas Keluarga</h2>
+        <div class="space-y-2.5">
+          <div><label class="text-xs text-[#666c61]">Nama Aplikasi / Brand</label><input id="mbBrand" value="${state.brandName}" /></div>
+          <div><label class="text-xs text-[#666c61]">Nama Keluarga</label><input id="mbFam" value="${state.familyName}" /></div>
+          <div><label class="text-xs text-[#666c61]">Foto Profil (Opsional)</label><input id="mbPhoto" type="file" accept="image/*" /></div>
+          <div class="flex gap-2 pt-2"><button class="btn-primary flex-1 text-xs" onclick="saveBrandModal()">Simpan</button><button class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
+        </div>`);
+    };
+    window.saveBrandModal = () => {
+      state.brandName = document.getElementById('mbBrand').value.trim() || 'MyFamily Management';
+      state.familyName = document.getElementById('mbFam').value.trim() || 'Keluarga';
+      const f = document.getElementById('mbPhoto').files[0];
+      if (f) {
+        try {
+          const r = new FileReader();
+          r.onload = () => { state.familyPhoto = r.result; closeModal(); safeSaveState('Profil diperbarui'); };
+          r.readAsDataURL(f);
+        } catch (e) { closeModal(); safeSaveState('Profil diperbarui'); }
+      } else { closeModal(); safeSaveState('Profil diperbarui'); }
+    };
+
+    window.openTxModal = () => {
+      openModal(`
+        <h2 class="text-base font-bold mb-3">Catat Transaksi</h2>
+        <div class="space-y-2.5">
+          <select id="txType"><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option></select>
+          <input id="txTitle" placeholder="Judul transaksi..." />
+          <input id="txAmount" type="number" placeholder="Nominal (Rp)" />
+          <select id="txWallet">${state.wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')}</select>
+          <input id="txCat" placeholder="Kategori (mis. Belanja Bulanan)" value="Belanja Bulanan" />
+          <input id="txDate" type="date" value="${calSelectedDate}" />
+          <div class="flex gap-2 pt-2"><button class="btn-primary flex-1 text-xs" onclick="saveTx()">Simpan</button><button class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
+        </div>`);
+    };
+    window.saveTx = () => {
+      const amount = Number(document.getElementById('txAmount').value || 0);
+      if (amount <= 0) return showToast('Masukkan nominal lebih dari 0');
+      const type = document.getElementById('txType').value;
+      const walletId = document.getElementById('txWallet').value;
+      state.transactions.unshift({
+        id: 'tx_' + Date.now(), type,
+        title: document.getElementById('txTitle').value.trim() || 'Transaksi',
+        amount, walletId,
+        category: document.getElementById('txCat').value.trim() || 'Lainnya',
+        date: document.getElementById('txDate').value || calSelectedDate,
+        memberId: state.auth.currentUserId, place: 'Umum', pos: 'Keluarga'
+      });
+      const w = state.wallets.find(x => x.id === walletId);
+      if (w) w.balance += (type === 'income' ? amount : -amount);
+      closeModal();
+      safeSaveState('Transaksi tersimpan');
+    };
+
+    window.addCategory = () => {
+      const v = document.getElementById('newCatInput').value.trim();
+      if (!v) return;
+      state.categories[budgetMode].push(v);
+      safeSaveState('Kategori ditambahkan');
+    };
+
+    window.openDebtModal = () => openModal(`
+      <h2 class="text-base font-bold mb-3">Tambah Utang / Piutang</h2>
+      <div class="space-y-2.5">
+        <select id="dbDir"><option value="receivable">Berutang ke saya (Piutang)</option><option value="payable">Saya berutang (Utang)</option></select>
+        <input id="dbPer" placeholder="Nama pihak..." />
+        <input id="dbTot" type="number" placeholder="Nominal (Rp)" />
+        <div class="flex gap-2"><button class="btn-primary flex-1 text-xs" onclick="saveDebt()">Simpan</button><button class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
+      </div>`);
+    window.saveDebt = () => {
+      const tot = Number(document.getElementById('dbTot').value || 0);
+      if (!tot) return;
+      state.debts.push({ id: 'd_' + Date.now(), direction: document.getElementById('dbDir').value, person: document.getElementById('dbPer').value.trim() || 'Pihak', total: tot, paid: 0, date: calSelectedDate });
+      closeModal();
+      safeSaveState('Utang/piutang disimpan');
+    };
+    window.payDebt = (id) => {
+      const d = state.debts.find(x => x.id === id);
+      if (d) d.paid = Math.min(d.total, d.paid + 100000);
+      safeSaveState('Cicilan dicatat');
+    };
+
+    window.openGoalModal = () => openModal(`
+      <h2 class="text-base font-bold mb-3">Tambah Goal</h2>
+      <div class="space-y-2.5">
+        <input id="glName" placeholder="Nama goal..." />
+        <input id="glTarget" type="number" placeholder="Target (Rp)" />
+        <div class="flex gap-2"><button class="btn-primary flex-1 text-xs" onclick="saveGoal()">Simpan</button><button class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
+      </div>`);
+    window.saveGoal = () => {
+      state.goals.push({ id: 'g_' + Date.now(), kind: 'Goal', name: document.getElementById('glName').value.trim() || 'Goal', target: Number(document.getElementById('glTarget').value || 0), saved: 0, includeNetWorth: true });
+      closeModal();
+      safeSaveState('Goal ditambahkan');
+    };
+    window.addGoalSaving = (id) => {
+      const g = state.goals.find(x => x.id === id);
+      if (g) g.saved += 500000;
+      safeSaveState('Tabungan bertambah');
+    };
+
+    window.openAssetModal = () => openModal(`
+      <h2 class="text-base font-bold mb-3">Tambah Aset</h2>
+      <div class="space-y-2.5">
+        <input id="asName" placeholder="Nama aset..." />
+        <select id="asGrp"><option>Emas</option><option>Saham</option><option>Properti</option></select>
+        <input id="asMod" type="number" placeholder="Modal (Rp)" />
+        <input id="asVal" type="number" placeholder="Nilai Kini (Rp)" />
+        <div class="flex gap-2"><button class="btn-primary flex-1 text-xs" onclick="saveAsset()">Simpan</button><button class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
+      </div>`);
+    window.saveAsset = () => {
+      const mod = Number(document.getElementById('asMod').value || 0);
+      state.assets.push({ id: 'a_' + Date.now(), name: document.getElementById('asName').value.trim() || 'Aset', group: document.getElementById('asGrp').value, modal: mod, value: Number(document.getElementById('asVal').value || mod) });
+      closeModal();
+      safeSaveState('Aset ditambahkan');
+    };
+
+    window.updateAllocPct = (id, val) => {
+      const a = state.allocations.find(x => x.id === id);
+      if (a) a.pct = Number(val || 0);
+      safeSaveState();
+    };
+
+    window.openTransferModal = () => openModal(`
+      <h2 class="text-base font-bold mb-3">Transfer Antar Wallet</h2>
+      <div class="space-y-2.5">
+        <select id="trF">${state.wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')}</select>
+        <select id="trT">${state.wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')}</select>
+        <input id="trA" type="number" placeholder="Nominal (Rp)" />
+        <div class="flex gap-2"><button class="btn-primary flex-1 text-xs" onclick="saveTransfer()">Transfer</button><button class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
+      </div>`);
+    window.saveTransfer = () => {
+      const f = state.wallets.find(w => w.id === document.getElementById('trF').value);
+      const t = state.wallets.find(w => w.id === document.getElementById('trT').value);
+      const amt = Number(document.getElementById('trA').value || 0);
+      if (f && t && f.id !== t.id && amt > 0) {
+        f.balance -= amt; t.balance += amt;
+        closeModal();
+        safeSaveState('Transfer berhasil');
+      }
+    };
+
+    window.openRecurringModal = () => openModal(`
+      <h2 class="text-base font-bold mb-3">Tambah Transaksi Rutin</h2>
+      <div class="space-y-2.5">
+        <input id="rcN" placeholder="Nama tagihan..." />
+        <input id="rcA" type="number" placeholder="Nominal (Rp)" />
+        <div class="flex gap-2"><button class="btn-primary flex-1 text-xs" onclick="saveRecurring()">Simpan</button><button class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
+      </div>`);
+    window.saveRecurring = () => {
+      state.recurring.push({ id: 'r_' + Date.now(), type: 'expense', name: document.getElementById('rcN').value.trim() || 'Rutin', amount: Number(document.getElementById('rcA').value || 0), interval: 'Bulanan', walletId: state.wallets[0].id });
+      closeModal();
+      safeSaveState('Transaksi rutin disimpan');
+    };
+    window.runRecurring = (id) => {
+      const r = state.recurring.find(x => x.id === id);
+      if (!r) return;
+      state.transactions.unshift({ id: 'tx_' + Date.now(), type: r.type, title: r.name, amount: r.amount, walletId: r.walletId, category: 'Tagihan', date: calSelectedDate, memberId: state.auth.currentUserId, place: 'Rutin', pos: 'Keluarga' });
+      const w = state.wallets.find(x => x.id === r.walletId);
+      if (w) w.balance -= r.amount;
+      safeSaveState('Transaksi rutin dicatat');
+    };
+
+    window.addGroceryItem = (sec) => openModal(`
+      <h2 class="text-base font-bold mb-3">Tambah Barang · ${sec}</h2>
+      <div class="space-y-2.5">
+        <input id="grItem" placeholder="Nama barang..." />
+        <div class="flex gap-2"><button class="btn-primary flex-1 text-xs" onclick="saveGroceryItem('${sec}')">Tambah</button><button class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
+      </div>`);
+    window.saveGroceryItem = (sec) => {
+      const name = document.getElementById('grItem').value.trim();
+      if (!name) return;
+      state.groceries.items.push({ id: 'gi_' + Date.now(), sec, name });
+      closeModal();
+      safeSaveState('Barang ditambahkan');
+    };
+    window.finishShopping = () => {
+      if (!state.groceries.items.length) return;
+      state.groceries.history.unshift({ date: calSelectedDate, count: state.groceries.items.length });
+      state.groceries.items = [];
+      safeSaveState('Belanja selesai');
+    };
+    window.addRoutineGrocery = () => openModal(`
+      <h2 class="text-base font-bold mb-3">Tambah Barang Rutin</h2>
+      <div class="space-y-2.5">
+        <input id="grRN" placeholder="Nama barang (mis. Beras)" />
+        <input id="grRD" type="number" placeholder="Habis berapa hari" value="30" />
+        <div class="flex gap-2"><button class="btn-primary flex-1 text-xs" onclick="saveRoutineGrocery()">Simpan</button><button class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
+      </div>`);
+    window.saveRoutineGrocery = () => {
+      const name = document.getElementById('grRN').value.trim();
+      if (!name) return;
+      state.groceries.routines.push({ id: 'gr_' + Date.now(), name, days: Number(document.getElementById('grRD').value || 30) });
+      closeModal();
+      safeSaveState('Barang rutin disimpan');
+    };
+
+    window.openAgendaModal = () => openModal(`
+      <h2 class="text-base font-bold mb-3">Tambah Agenda</h2>
+      <div class="space-y-2.5">
+        <input id="agT" placeholder="Judul agenda..." />
+        <select id="agC"><option>Jadwal Bayar</option><option>Jadwal Maintenance</option></select>
+        <input id="agD" type="date" value="${calSelectedDate}" />
+        <select id="agR"><option>Pas hari-H</option><option>H-1</option><option>H-3</option></select>
+        <div class="flex gap-2"><button class="btn-primary flex-1 text-xs" onclick="saveAgenda()">Simpan</button><button class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
+      </div>`);
+    window.saveAgenda = () => {
+      const title = document.getElementById('agT').value.trim();
+      if (!title) return;
+      state.agendas.push({ id: 'ag_' + Date.now(), title, category: document.getElementById('agC').value, date: document.getElementById('agD').value, reminder: document.getElementById('agR').value, owner: currentUser().name, done: false });
+      closeModal();
+      safeSaveState('Agenda tersimpan');
+    };
+    window.toggleAgenda = (id) => {
+      const a = state.agendas.find(x => x.id === id);
+      if (a) a.done = !a.done;
+      safeSaveState();
+    };
+
+    window.openJournalModal = () => openModal(`
+      <h2 class="text-base font-bold mb-3">Tulis Jurnal</h2>
+      <div class="space-y-2.5">
+        <textarea id="jrTxt" rows="3" placeholder="Cerita hari ini..."></textarea>
+        <input id="jrPh" type="file" accept="image/*" />
+        <div class="flex gap-2"><button class="btn-primary flex-1 text-xs" onclick="saveJournal()">Simpan</button><button class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
+      </div>`);
+    window.saveJournal = () => {
+      const text = document.getElementById('jrTxt').value.trim();
+      if (!text) return;
+      const f = document.getElementById('jrPh').files[0];
+      const push = (photo = '') => {
+        state.journals.unshift({ id: 'j_' + Date.now(), date: calSelectedDate, text, photo });
+        closeModal();
+        safeSaveState('Jurnal disimpan');
+      };
+      if (f) {
+        try { const r = new FileReader(); r.onload = () => push(r.result); r.readAsDataURL(f); } catch (e) { push(''); }
+      } else push('');
+    };
+
+    window.saveReflection = () => {
+      if (!state.reflections['2026-12']) state.reflections['2026-12'] = {};
+      state.reflections['2026-12'][state.auth.currentUserId] = {
+        grateful: document.getElementById('refG').value,
+        improve: document.getElementById('refI').value
+      };
+      safeSaveState('Refleksi tersimpan');
+    };
+
+    window.toggleTakeover = () => {
+      if (!isAdmin()) return;
+      state.adminTakeover = !state.adminTakeover;
+      safeSaveState('Status kunci admin diperbarui');
+    };
+    window.toggleMemberRole = (id) => {
+      if (!hasAdminAccess()) return;
+      const m = state.members.find(x => x.id === id);
+      if (m) {
+        m.role = m.role === 'admin' ? 'member' : 'admin';
+        state.roles = { ...(state.roles || {}), [id]: m.role };
+      }
+      safeSaveState('Peran diperbarui');
+    };
+    window.removeMember = (id) => {
+      if (!hasAdminAccess()) return;
+      state.members = state.members.filter(x => x.id !== id);
+      state.memberIds = (state.memberIds || []).filter(x => x !== id);
+      if (state.roles) delete state.roles[id];
+      safeSaveState('Anggota dihapus');
+    };
+    window.addMember = () => {
+      if (!hasAdminAccess()) return;
+      const name = document.getElementById('nmName').value.trim();
+      const email = document.getElementById('nmEmail').value.trim() || 'anggota@myfamily.local';
+      if (!name) return;
+      const id = 'm_' + Date.now();
+      state.members.push({ id, name, email, role: 'member' });
+      state.memberIds = [...new Set([...(state.memberIds || []), id])];
+      state.roles = { ...(state.roles || {}), [id]: 'member' };
+      safeSaveState('Anggota ditambahkan');
+    };
+
+    window.exportBackup = () => {
+      try {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'myfamily-backup.json';
+        a.click();
+        showToast('Backup JSON diunduh');
+      } catch (e) {
+        showToast('Export tidak didukung di iframe ini');
+      }
+    };
+
+    window.resetToZero = () => {
+      if (!hasAdminAccess()) return showToast('Hanya Admin yang dapat mereset data.');
+      const kept = {
+        familyId: state.familyId,
+        brandName: state.brandName,
+        familyName: state.familyName,
+        familyPhoto: state.familyPhoto,
+        inviteCode: state.inviteCode,
+        members: state.members,
+        memberIds: state.memberIds,
+        roles: state.roles,
+        auth: state.auth
+      };
+      state = createEmptyState();
+      Object.assign(state, kept);
+      safeSaveState('Semua data direset ke Rp 0');
+    };
+
+    window.loadDemoData = () => {
+      if (!hasAdminAccess()) return showToast('Hanya Admin yang dapat memuat data contoh.');
+      state = createDemoState();
+      safeSaveState('Data contoh dimuat');
+    };
+
+    // FAIL-SAFE BOOTSTRAP
+    setupSafeManifest();
+    syncAuthScreen();
+    initFirebaseSafe();
+  </script>
+</body>
+</html>
+```
