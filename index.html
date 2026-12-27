@@ -684,6 +684,8 @@
     let calFilter = 'ALL';
     let groceryTab = 'list';
     let allocIncome = 0;
+    let berandaIncomeCat = 'ALL';
+    let berandaExpenseCat = 'ALL';
 
     function fmtRp(n) {
       return state.hideBalances ? 'Rp ••••••' : 'Rp ' + Number(n || 0).toLocaleString('id-ID');
@@ -1028,6 +1030,13 @@
     }
 
     function renderBeranda(area, t) {
+      const incCats = [...new Set(state.categories?.income || [])];
+      const expCats = [...new Set(state.categories?.expense || [])];
+      const incFiltered = state.transactions.filter(x => x.type === 'income' && x.date.startsWith(txFilter.month) && (berandaIncomeCat === 'ALL' || x.category === berandaIncomeCat));
+      const expFiltered = state.transactions.filter(x => x.type === 'expense' && x.date.startsWith(txFilter.month) && (berandaExpenseCat === 'ALL' || x.category === berandaExpenseCat));
+      const incTotal = incFiltered.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const expTotal = expFiltered.reduce((s, x) => s + Number(x.amount || 0), 0);
+
       const todayAgendas = state.agendas.filter(a => a.date === calSelectedDate);
       const dueCount = state.agendas.filter(a => !a.done).length;
       const quickTiles = [
@@ -1061,13 +1070,27 @@
         </div>
 
         <div class="grid grid-cols-2 gap-2.5">
-          <div class="card p-3">
+          <div class="card p-3 space-y-2">
             <div class="text-[11px] text-[#666c61]">Pemasukan (${txFilter.month})</div>
-            <div class="text-base font-extrabold mt-1" style="color:var(--income)">+${fmtRp(t.incomeMonth)}</div>
+            <div class="text-base font-extrabold" style="color:var(--income)">+${fmtRp(incTotal)}</div>
+            <div class="relative">
+              <select aria-label="Kategori Pemasukan" onchange="berandaIncomeCat=this.value; renderAll();" class="appearance-none pr-8 py-1.5 text-xs font-semibold bg-[#f6f4ef]">
+                <option value="ALL" ${berandaIncomeCat==='ALL'?'selected':''}>Semua Kategori</option>
+                ${incCats.map(c => `<option value="${c.replace(/"/g,'&quot;')}" ${berandaIncomeCat===c?'selected':''}>${c}</option>`).join('')}
+              </select>
+              <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666c61] text-xs">▾</span>
+            </div>
           </div>
-          <div class="card p-3">
+          <div class="card p-3 space-y-2">
             <div class="text-[11px] text-[#666c61]">Belanja (${txFilter.month})</div>
-            <div class="text-base font-extrabold mt-1" style="color:var(--expense)">-${fmtRp(t.expenseMonth)}</div>
+            <div class="text-base font-extrabold" style="color:var(--expense)">-${fmtRp(expTotal)}</div>
+            <div class="relative">
+              <select aria-label="Kategori Pengeluaran" onchange="berandaExpenseCat=this.value; renderAll();" class="appearance-none pr-8 py-1.5 text-xs font-semibold bg-[#f6f4ef]">
+                <option value="ALL" ${berandaExpenseCat==='ALL'?'selected':''}>Semua Kategori</option>
+                ${expCats.map(c => `<option value="${c.replace(/"/g,'&quot;')}" ${berandaExpenseCat===c?'selected':''}>${c}</option>`).join('')}
+              </select>
+              <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666c61] text-xs">▾</span>
+            </div>
           </div>
         </div>
 
@@ -1163,7 +1186,8 @@
     }
 
     function renderAnggaran(area) {
-      const cats = state.categories[budgetMode] || [];
+      const rawCats = state.categories[budgetMode] || [];
+      const cats = [...new Set(rawCats)];
       area.innerHTML = `${backKeuangan()}
         <div class="card p-4 space-y-3">
           <div class="flex gap-2">
@@ -1175,14 +1199,21 @@
             <button class="btn-primary text-xs shrink-0" onclick="addCategory()">+ Tambah</button>
           </div>
           <div class="grid grid-cols-2 gap-2.5">
-            ${cats.map(cat => {
+            ${cats.map((cat, idx) => {
               const total = state.transactions.filter(t => t.category === cat && t.date.startsWith(txFilter.month)).reduce((s, t) => s + Number(t.amount || 0), 0);
               const budget = state.budgets[cat] || 0;
               const pct = budget ? Math.min(100, Math.round((total / budget) * 100)) : 0;
-              return `<div class="p-3 rounded-xl bg-[#efeae0] space-y-1">
-                <div class="text-xs font-bold">${cat}</div>
-                <div class="text-sm font-extrabold">${fmtRp(total)}</div>
-                ${budgetMode==='expense' ? `<div class="text-[11px] text-[#666c61]">Jatah: ${fmtRp(budget)}</div><div class="progress"><div style="width:${pct}%"></div></div>` : ''}
+              const safeCat = encodeURIComponent(cat);
+              return `<div class="p-3 rounded-xl bg-[#efeae0] space-y-1.5 flex flex-col justify-between">
+                <div class="space-y-1">
+                  <div class="flex items-start justify-between gap-1">
+                    <div class="text-xs font-bold leading-snug">${cat}</div>
+                    <button type="button" onclick="deleteCategory(decodeURIComponent('${safeCat}'))" class="text-[10px] font-bold text-[#a6463b] bg-white/80 hover:bg-white px-1.5 py-0.5 rounded border border-[#ebc8c4] shrink-0">Hapus</button>
+                  </div>
+                  <div class="text-sm font-extrabold">${fmtRp(total)}</div>
+                  ${budgetMode==='expense' ? `<div class="text-[11px] text-[#666c61]">Jatah: ${fmtRp(budget)}</div><div class="progress"><div style="width:${pct}%"></div></div>` : ''}
+                </div>
+                <button type="button" onclick="openBudgetModal(decodeURIComponent('${safeCat}'))" class="btn-ghost text-[10px] py-1 px-2 w-full mt-1">Atur Jatah</button>
               </div>`;
             }).join('')}
           </div>
@@ -1561,15 +1592,90 @@
       } else { closeModal(); safeSaveState('Profil diperbarui'); }
     };
 
+    function buildTxCategoryPickerHtml(type, selectedCat, selectId, customId, wrapExpId, wrapIncId) {
+      const expCats = [...new Set(state.categories?.expense || [])];
+      const incCats = [...new Set(state.categories?.income || [])];
+      const isExp = type !== 'income';
+      const activeList = isExp ? expCats : incCats;
+      const matched = activeList.includes(selectedCat) ? selectedCat : (activeList[0] || '');
+      const isCustom = Boolean(selectedCat && !activeList.includes(selectedCat));
+      const esc = (s) => String(s || '').replace(/"/g, '&quot;');
+      return `
+        <div class="space-y-2">
+          <div id="${wrapExpId}" class="${isExp ? '' : 'hidden'} space-y-1">
+            <label class="text-[11px] text-[#666c61] font-medium">Kategori Pengeluaran</label>
+            <div class="relative">
+              <select id="${selectId}_exp" onchange="syncTxCatSelect('${selectId}', '${customId}', 'expense')" class="appearance-none pr-8 bg-[#f6f4ef]">
+                ${expCats.map(c => `<option value="${esc(c)}" ${isExp && !isCustom && matched===c ? 'selected' : ''}>${c}</option>`).join('')}
+                <option value="__CUSTOM__" ${isExp && isCustom ? 'selected' : ''}>+ Kategori Baru / Manual...</option>
+              </select>
+              <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666c61] text-xs">▾</span>
+            </div>
+          </div>
+          <div id="${wrapIncId}" class="${!isExp ? '' : 'hidden'} space-y-1">
+            <label class="text-[11px] text-[#666c61] font-medium">Kategori Pemasukan</label>
+            <div class="relative">
+              <select id="${selectId}_inc" onchange="syncTxCatSelect('${selectId}', '${customId}', 'income')" class="appearance-none pr-8 bg-[#f6f4ef]">
+                ${incCats.map(c => `<option value="${esc(c)}" ${!isExp && !isCustom && matched===c ? 'selected' : ''}>${c}</option>`).join('')}
+                <option value="__CUSTOM__" ${!isExp && isCustom ? 'selected' : ''}>+ Kategori Baru / Manual...</option>
+              </select>
+              <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666c61] text-xs">▾</span>
+            </div>
+          </div>
+          <input id="${customId}" class="${isCustom ? '' : 'hidden'}" placeholder="Tulis nama kategori manual..." value="${isCustom ? esc(selectedCat) : ''}" />
+        </div>`;
+    }
+
+    window.onTxTypeChange = (typeVal, wrapExpId, wrapIncId, selectId, customId) => {
+      const isExp = typeVal !== 'income';
+      const wExp = document.getElementById(wrapExpId);
+      const wInc = document.getElementById(wrapIncId);
+      if (wExp) wExp.classList.toggle('hidden', !isExp);
+      if (wInc) wInc.classList.toggle('hidden', isExp);
+      syncTxCatSelect(selectId, customId, isExp ? 'expense' : 'income');
+    };
+
+    window.syncTxCatSelect = (selectId, customId, mode) => {
+      const sel = document.getElementById(selectId + (mode === 'income' ? '_inc' : '_exp'));
+      const inp = document.getElementById(customId);
+      if (!sel || !inp) return;
+      if (sel.value === '__CUSTOM__') {
+        inp.classList.remove('hidden');
+        inp.focus();
+      } else {
+        inp.classList.add('hidden');
+      }
+    };
+
+    function resolveTxCategory(typeVal, selectId, customId) {
+      const isExp = typeVal !== 'income';
+      const sel = document.getElementById(selectId + (isExp ? '_exp' : '_inc'));
+      const inp = document.getElementById(customId);
+      const customVal = inp ? inp.value.trim() : '';
+      if (sel && sel.value === '__CUSTOM__') return customVal || 'Lainnya';
+      return (sel && sel.value) || customVal || 'Lainnya';
+    }
+
     window.openTxModal = () => {
+      const expCats = [...new Set(state.categories?.expense || [])];
+      const defCat = expCats[0] || 'Belanja Bulanan';
       openModal(`
         <h2 class="text-base font-bold mb-3">Catat Transaksi</h2>
         <div class="space-y-2.5">
-          <select id="txType"><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option></select>
+          <div class="relative">
+            <select id="txType" onchange="onTxTypeChange(this.value, 'txCatExpWrap', 'txCatIncWrap', 'txCatSel', 'txCatCustom')" class="appearance-none pr-8">
+              <option value="expense">Pengeluaran</option>
+              <option value="income">Pemasukan</option>
+            </select>
+            <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666c61] text-xs">▾</span>
+          </div>
           <input id="txTitle" placeholder="Judul transaksi..." />
           <input id="txAmount" type="number" placeholder="Nominal (Rp)" />
-          <select id="txWallet">${state.wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')}</select>
-          <input id="txCat" placeholder="Kategori (mis. Belanja Bulanan)" value="Belanja Bulanan" />
+          <div class="relative">
+            <select id="txWallet" class="appearance-none pr-8">${state.wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')}</select>
+            <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666c61] text-xs">▾</span>
+          </div>
+          ${buildTxCategoryPickerHtml('expense', defCat, 'txCatSel', 'txCatCustom', 'txCatExpWrap', 'txCatIncWrap')}
           <input id="txDate" type="date" value="${calSelectedDate}" />
           <div class="flex gap-2 pt-2"><button class="btn-primary flex-1 text-xs" onclick="saveTx()">Simpan</button><button class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
         </div>`);
@@ -1579,11 +1685,12 @@
       if (amount <= 0) return showToast('Masukkan nominal lebih dari 0');
       const type = document.getElementById('txType').value;
       const walletId = document.getElementById('txWallet').value;
+      const category = resolveTxCategory(type, 'txCatSel', 'txCatCustom');
       state.transactions.unshift({
         id: 'tx_' + Date.now(), type,
         title: document.getElementById('txTitle').value.trim() || 'Transaksi',
         amount, walletId,
-        category: document.getElementById('txCat').value.trim() || 'Lainnya',
+        category,
         date: document.getElementById('txDate').value || calSelectedDate,
         memberId: state.auth.currentUserId, place: 'Umum', pos: 'Keluarga'
       });
@@ -1599,16 +1706,22 @@
       openModal(`
         <h2 class="text-base font-bold mb-3">Edit Transaksi</h2>
         <div class="space-y-2.5">
-          <select id="editTxType">
-            <option value="expense" ${tx.type === 'expense' ? 'selected' : ''}>Pengeluaran</option>
-            <option value="income" ${tx.type === 'income' ? 'selected' : ''}>Pemasukan</option>
-          </select>
+          <div class="relative">
+            <select id="editTxType" onchange="onTxTypeChange(this.value, 'editTxCatExpWrap', 'editTxCatIncWrap', 'editTxCatSel', 'editTxCatCustom')" class="appearance-none pr-8">
+              <option value="expense" ${tx.type === 'expense' ? 'selected' : ''}>Pengeluaran</option>
+              <option value="income" ${tx.type === 'income' ? 'selected' : ''}>Pemasukan</option>
+            </select>
+            <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666c61] text-xs">▾</span>
+          </div>
           <input id="editTxTitle" placeholder="Judul transaksi..." value="${String(tx.title || '').replace(/"/g, '&quot;')}" />
           <input id="editTxAmount" type="number" placeholder="Nominal (Rp)" value="${Number(tx.amount || 0)}" />
-          <select id="editTxWallet">
-            ${state.wallets.map(w => `<option value="${w.id}" ${w.id === tx.walletId ? 'selected' : ''}>${w.name}</option>`).join('')}
-          </select>
-          <input id="editTxCat" placeholder="Kategori" value="${String(tx.category || '').replace(/"/g, '&quot;')}" />
+          <div class="relative">
+            <select id="editTxWallet" class="appearance-none pr-8">
+              ${state.wallets.map(w => `<option value="${w.id}" ${w.id === tx.walletId ? 'selected' : ''}>${w.name}</option>`).join('')}
+            </select>
+            <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666c61] text-xs">▾</span>
+          </div>
+          ${buildTxCategoryPickerHtml(tx.type || 'expense', tx.category || '', 'editTxCatSel', 'editTxCatCustom', 'editTxCatExpWrap', 'editTxCatIncWrap')}
           <input id="editTxDate" type="date" value="${tx.date || calSelectedDate}" />
           <div class="flex gap-2 pt-2">
             <button type="button" class="btn-primary flex-1 text-xs" onclick="updateTx('${tx.id}')">Simpan Perubahan</button>
@@ -1626,7 +1739,7 @@
       const newType = document.getElementById('editTxType').value;
       const newWalletId = document.getElementById('editTxWallet').value;
       const newTitle = document.getElementById('editTxTitle').value.trim() || 'Transaksi';
-      const newCat = document.getElementById('editTxCat').value.trim() || 'Lainnya';
+      const newCat = resolveTxCategory(newType, 'editTxCatSel', 'editTxCatCustom');
       const newDate = document.getElementById('editTxDate').value || oldTx.date || calSelectedDate;
 
       // Revert old wallet balance effect
@@ -1670,8 +1783,45 @@
     window.addCategory = () => {
       const v = document.getElementById('newCatInput').value.trim();
       if (!v) return;
-      state.categories[budgetMode].push(v);
+      const list = state.categories[budgetMode] || [];
+      if (list.some(c => c.toLowerCase() === v.toLowerCase())) {
+        return showToast('Kategori sudah ada');
+      }
+      list.push(v);
+      state.categories[budgetMode] = list;
       safeSaveState('Kategori ditambahkan');
+    };
+
+    window.deleteCategory = (catName) => {
+      if (!hasAdminAccess()) return showToast('Hanya Admin yang dapat menghapus kategori.');
+      const list = state.categories[budgetMode] || [];
+      const filtered = list.filter(c => c !== catName);
+      if (filtered.length === list.length) return;
+      state.categories[budgetMode] = filtered;
+      if (budgetMode === 'expense' && state.budgets && Object.prototype.hasOwnProperty.call(state.budgets, catName)) {
+        delete state.budgets[catName];
+      }
+      safeSaveState('Kategori "' + catName + '" dihapus');
+    };
+
+    window.openBudgetModal = (catName) => {
+      const current = Number((state.budgets && state.budgets[catName]) || 0);
+      openModal(`
+        <h2 class="text-base font-bold mb-3">Atur Jatah · ${catName}</h2>
+        <div class="space-y-2.5">
+          <input id="bgAmount" type="number" placeholder="Jatah anggaran (Rp)" value="${current}" />
+          <div class="flex gap-2 pt-2">
+            <button type="button" class="btn-primary flex-1 text-xs" onclick="saveBudgetModal(decodeURIComponent('${encodeURIComponent(catName)}'))">Simpan</button>
+            <button type="button" class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button>
+          </div>
+        </div>`);
+    };
+
+    window.saveBudgetModal = (catName) => {
+      const val = Math.max(0, Number(document.getElementById('bgAmount').value || 0));
+      state.budgets = { ...(state.budgets || {}), [catName]: val };
+      closeModal();
+      safeSaveState('Jatah anggaran diperbarui');
     };
 
     window.openDebtModal = () => openModal(`
