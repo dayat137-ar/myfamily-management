@@ -426,14 +426,14 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
   <script>
-     const firebaseConfig = {
-  apiKey: "AIzaSyBJwtnQUKaYwysujyc9mNqAcWo0tePfMUs",
-  authDomain: "myfamilymanagement-47a2a.firebaseapp.com",
-  projectId: "myfamilymanagement-47a2a",
-  storageBucket: "myfamilymanagement-47a2a.firebasestorage.app",
-  messagingSenderId: "570481602128",
-  appId: "1:570481602128:web:6f57fbb5ddd8ea29e32b55"
-};
+    const firebaseConfig = {
+      apiKey: "AIzaSyBJwtnQUKaYwysujyc9mNqAcWo0tePfMUs",
+      authDomain: "myfamilymanagement-47a2a.firebaseapp.com",
+      projectId: "myfamilymanagement-47a2a",
+      storageBucket: "myfamilymanagement-47a2a.firebasestorage.app",
+      messagingSenderId: "570481602128",
+      appId: "1:570481602128:web:6f57fbb5ddd8ee29e32b55"
+    };
 
     const STORAGE_KEY = 'myfamily_mgmt_cloud_v3';
     const FAMILY_ID_KEY = 'myfamily_active_fid_v3';
@@ -600,9 +600,14 @@
     async function pushCloudState() {
       if (!fbReady || !fbDb || !fbAuth || !fbAuth.currentUser || !state.familyId) return;
       try {
+        const uid = fbAuth.currentUser.uid;
         const docRef = fbDb.collection('families').doc(state.familyId);
         const payload = { ...state };
         delete payload.auth;
+        payload.inviteCode = (payload.inviteCode || 'FAM-' + Math.floor(1000 + Math.random() * 9000)).toUpperCase();
+        payload.memberIds = Array.isArray(payload.memberIds) ? [...new Set([...payload.memberIds, uid])] : [uid];
+        payload.roles = { ...(payload.roles || {}), [uid]: (payload.roles && payload.roles[uid]) || 'admin' };
+        payload.adminTakeover = Boolean(payload.adminTakeover);
         payload.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
         await docRef.set(payload, { merge: true });
         cloudOnline = true;
