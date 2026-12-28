@@ -508,6 +508,8 @@
           { id: 'w_bca', name: 'Bank', type: 'Bank', balance: 0 },
           { id: 'w_ewallet', name: 'E-Wallet', type: 'E-Wallet', balance: 0 }
         ],
+        banks: [], // { id, name, balance, locked }
+        savings: [], // { id, source: 'cash'|'bank', bankId, name, amount, locked }
         categories: {
           expense: ['Listrik', 'Air', 'Sekolah Anak', 'Belanja Bulanan', 'Cicilan', 'Transportasi', 'Internet', 'Langganan', 'Makan'],
           income: ['Gaji', 'Usaha', 'Bonus/THR', 'Lainnya', 'Utang/Pinjaman']
@@ -747,13 +749,33 @@
       return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths[name] || paths.grid}</svg>`;
     }
 
+    function ensureBanksAndSavings() {
+      if (!Array.isArray(state.banks)) state.banks = [];
+      if (!Array.isArray(state.savings)) state.savings = [];
+    }
+    function isBankLocked(bankId) {
+      ensureBanksAndSavings();
+      const b = state.banks.find(x => x.id === bankId);
+      if (b && b.locked) return true;
+      return state.savings.some(s => s.source === 'bank' && s.bankId === bankId && s.locked);
+    }
+    function fmtRpSigned(n) {
+      if (state.hideBalances) return 'Rp ••••••';
+      const val = Number(n || 0);
+      if (val < 0) return '-Rp ' + Math.abs(val).toLocaleString('id-ID');
+      return 'Rp ' + val.toLocaleString('id-ID');
+    }
     function calcTotals() {
-      const cashBalance = state.wallets.reduce((s, w) => s + Number(w.balance || 0), 0);
+      ensureBanksAndSavings();
+      const walletCash = state.wallets.reduce((s, w) => s + Number(w.balance || 0), 0);
+      const bankCash = state.banks.reduce((s, b) => s + Number(b.balance || 0), 0);
+      const savingsTotal = state.savings.reduce((s, sv) => s + Number(sv.amount || 0), 0);
+      const cashBalance = walletCash + bankCash + savingsTotal;
       const assetsValue = state.assets.reduce((s, a) => s + Number(a.value || 0), 0);
       const debtOwed = state.debts.filter(d => d.direction === 'payable').reduce((s, d) => s + Math.max(0, Number(d.total || 0) - Number(d.paid || 0)), 0);
       const incomeMonth = state.transactions.filter(t => t.type === 'income' && t.date.startsWith(txFilter.month)).reduce((s, t) => s + Number(t.amount || 0), 0);
       const expenseMonth = state.transactions.filter(t => t.type === 'expense' && t.date.startsWith(txFilter.month)).reduce((s, t) => s + Number(t.amount || 0), 0);
-      return { cashBalance, assetsValue, debtOwed, netWorth: cashBalance + assetsValue - debtOwed, incomeMonth, expenseMonth };
+      return { cashBalance, walletCash, bankCash, savingsTotal, assetsValue, debtOwed, netWorth: cashBalance + assetsValue - debtOwed, incomeMonth, expenseMonth };
     }
 
     function updateHeader() {
@@ -1018,11 +1040,12 @@
               <div class="min-w-0">
                 <div class="text-sm font-semibold truncate">${tx.title}</div>
                 <div class="text-[11px] text-[#666c61] truncate">${tx.category} · ${tx.date} · ${m.name}</div>
+                ${tx.detail ? `<div class="text-[11px] text-[#4d5349] whitespace-pre-line mt-1">${String(tx.detail).replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>` : ''}
               </div>
             </div>
             <div class="text-right shrink-0">
               <div class="text-sm font-bold" style="color:${isIn ? 'var(--income)' : 'var(--expense)'}">${isIn ? '+' : '-'}${fmtRp(tx.amount)}</div>
-              <div class="text-[11px] text-[#666c61]">${w.name}</div>
+              <div class="text-[11px] text-[#666c61]">${getTxWalletLabel(tx)}</div>
             </div>
           </div>
           <div class="flex items-center justify-end gap-1.5 pt-1 border-t border-[#efeae0]">
@@ -1054,9 +1077,9 @@
         <div class="card-dark p-4">
           <div class="flex items-start justify-between gap-2">
             <div>
-              <div class="text-xs text-[#d6e3d8]">Selamat datang, ${state.familyName}</div>
-              <div class="text-2xl font-extrabold mt-1 tracking-tight">${fmtRp(t.netWorth)}</div>
-              <div class="text-xs text-[#d6e3d8] mt-1">Kekayaan Bersih · Saldo Aktif ${fmtRp(t.cashBalance)}</div>
+              <div class="text-xs text-[#d6e3d8]">Selamat datang, ${state.familyName} · Saldo Aktif</div>
+              <div class="text-2xl font-extrabold mt-1 tracking-tight">${fmtRpSigned(t.cashBalance)}</div>
+              <div class="text-xs text-[#d6e3d8] mt-1">Nilai Aset ${fmtRp(t.assetsValue)}</div>
             </div>
             <button onclick="toggleHideBalances()" class="text-xs px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white font-semibold shrink-0">
               ${state.hideBalances ? 'Tampilkan' : 'Sembunyikan'}
@@ -1137,9 +1160,9 @@
       ];
       area.innerHTML = `
         <div class="card-dark p-4">
-          <div class="text-[11px] uppercase tracking-wider text-[#d6e3d8]">Neraca Keluarga</div>
-          <div class="text-2xl font-extrabold mt-1">${fmtRp(t.netWorth)}</div>
-          <div class="text-xs text-[#d6e3d8] mt-1">Harta ${fmtRp(t.cashBalance + t.assetsValue)} · Utang ${fmtRp(t.debtOwed)}</div>
+          <div class="text-[11px] uppercase tracking-wider text-[#d6e3d8]">Saldo Aktif (Termasuk Tabungan)</div>
+          <div class="text-2xl font-extrabold mt-1">${fmtRpSigned(t.cashBalance)}</div>
+          <div class="text-xs text-[#d6e3d8] mt-1">Nilai Aset ${fmtRp(t.assetsValue)} · Utang ${fmtRp(t.debtOwed)}</div>
         </div>
         <div class="grid grid-cols-3 gap-2.5">
           ${items.map(([id, label, col, ic]) => `
@@ -1248,20 +1271,65 @@
     }
 
     function renderGoal(area) {
+      ensureBanksAndSavings();
+      const totalSavings = state.savings.reduce((s, sv) => s + Number(sv.amount || 0), 0);
       area.innerHTML = `${backKeuangan()}
         <div class="card p-4 space-y-3">
-          <div class="flex items-center justify-between"><h2 class="text-base font-bold">Goal & Tabungan</h2><button class="btn-primary text-xs" onclick="openGoalModal()">+ Tambah Goal</button></div>
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold">Goal (Target)</h2>
+            <button type="button" class="btn-primary text-xs" onclick="openGoalModal()">+ Tambah Goal</button>
+          </div>
           <div class="grid grid-cols-2 gap-2.5">
             ${state.goals.length ? state.goals.map(g => {
               const pct = g.target ? Math.min(100, Math.round((g.saved / g.target) * 100)) : 0;
-              return `<div class="p-3 rounded-xl bg-[#efeae0] space-y-1.5">
-                <div class="text-xs font-bold">${g.name}</div>
-                <div class="text-lg font-extrabold">${pct}%</div>
-                <div class="progress"><div style="width:${pct}%"></div></div>
-                <div class="text-[11px] text-[#666c61]">${fmtRp(g.saved)} / ${fmtRp(g.target)}</div>
-                <button class="btn-ghost w-full text-xs py-1.5" onclick="addGoalSaving('${g.id}')">+ Nabung 500rb</button>
+              const durLabel = g.durationVal ? `${g.durationVal} ${g.durationUnit || 'Bulan'}` : 'Belum diatur';
+              return `<div class="p-3 rounded-xl bg-[#efeae0] space-y-1.5 flex flex-col justify-between">
+                <div class="space-y-1">
+                  <div class="text-xs font-bold">${g.name}</div>
+                  <div class="text-[11px] text-[#666c61]">Target Waktu: <strong>${durLabel}</strong></div>
+                  <div class="text-lg font-extrabold">${pct}%</div>
+                  <div class="progress"><div style="width:${pct}%"></div></div>
+                  <div class="text-[11px] text-[#666c61]">${fmtRp(g.saved)} / ${fmtRp(g.target)}</div>
+                </div>
+                <div class="space-y-1 pt-1">
+                  <button type="button" class="btn-ghost w-full text-xs py-1" onclick="addGoalSaving('${g.id}')">+ Nabung 500rb</button>
+                  <div class="flex gap-1">
+                    <button type="button" class="btn-ghost flex-1 text-[10px] py-1" onclick="openEditGoalModal('${g.id}')">Edit</button>
+                    <button type="button" class="btn-danger flex-1 text-[10px] py-1" onclick="deleteGoal('${g.id}')">Hapus</button>
+                  </div>
+                </div>
               </div>`;
-            }).join('') : '<div class="text-xs text-[#666c61] col-span-2">Belum ada target tabungan.</div>'}
+            }).join('') : '<div class="text-xs text-[#666c61] col-span-2">Belum ada target goal.</div>'}
+          </div>
+        </div>
+
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold">Tabungan</h2>
+              <div class="text-[11px] text-[#666c61]">Menyatu dengan Saldo Aktif · Total: <strong>${fmtRp(totalSavings)}</strong></div>
+            </div>
+            <button type="button" class="btn-accent text-xs shrink-0" onclick="openSavingModal()">+ Tambah Tabungan</button>
+          </div>
+          <div class="space-y-2">
+            ${state.savings.length ? state.savings.map(sv => {
+              const b = sv.source === 'bank' ? state.banks.find(x => x.id === sv.bankId) : null;
+              const srcLabel = sv.source === 'bank' ? `Bank · ${b ? b.name : 'Bank'}` : 'Cash';
+              return `<div class="p-3 rounded-xl border ${sv.locked ? 'bg-[#fdf7e8] border-[#e6c688]' : 'bg-[#f6f4ef] border-[#e2dcd0]'} space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="text-sm font-bold truncate">${sv.name || srcLabel} ${sv.locked ? '<span class="pill ml-1">🔒 Terkunci</span>' : ''}</div>
+                    <div class="text-[11px] text-[#666c61]">${srcLabel}</div>
+                  </div>
+                  <div class="text-sm font-extrabold shrink-0">${fmtRp(sv.amount)}</div>
+                </div>
+                <div class="flex items-center justify-end gap-1.5 pt-1 border-t border-[#e2dcd0]">
+                  <button type="button" class="btn-ghost text-[10px] py-1 px-2" onclick="toggleSavingLock('${sv.id}')">${sv.locked ? 'Buka Kunci' : '🔒 Kunci'}</button>
+                  <button type="button" class="btn-ghost text-[10px] py-1 px-2" ${sv.locked ? 'disabled' : ''} onclick="openEditSavingModal('${sv.id}')">Edit</button>
+                  <button type="button" class="btn-danger text-[10px] py-1 px-2" ${sv.locked ? 'disabled' : ''} onclick="deleteSaving('${sv.id}')">Hapus</button>
+                </div>
+              </div>`;
+            }).join('') : '<div class="text-xs text-[#666c61]">Belum ada tabungan yang tercatat.</div>'}
           </div>
         </div>`;
     }
@@ -1278,9 +1346,15 @@
         <div class="card p-4 space-y-2.5">
           <div class="flex items-center justify-between"><h2 class="text-base font-bold">Daftar Aset</h2><button class="btn-primary text-xs" onclick="openAssetModal()">+ Tambah Aset</button></div>
           ${state.assets.length ? state.assets.map(a => `
-            <div class="flex items-center justify-between p-3 rounded-xl border border-[#e2dcd0]">
-              <div><div class="text-sm font-bold">${a.name}</div><div class="text-[11px] text-[#666c61]">${a.group} · Modal ${fmtRp(a.modal)}</div></div>
-              <div class="text-sm font-bold">${fmtRp(a.value)}</div>
+            <div class="p-3 rounded-xl border border-[#e2dcd0] space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div><div class="text-sm font-bold">${a.name}</div><div class="text-[11px] text-[#666c61]">${a.group} · Modal ${fmtRp(a.modal)}</div></div>
+                <div class="text-sm font-bold">${fmtRp(a.value)}</div>
+              </div>
+              <div class="flex justify-end gap-1.5 pt-1 border-t border-[#efeae0]">
+                <button type="button" class="btn-ghost text-[10px] py-1 px-2.5" onclick="openEditAssetModal('${a.id}')">Edit</button>
+                <button type="button" class="btn-danger text-[10px] py-1 px-2.5" onclick="deleteAsset('${a.id}')">Hapus</button>
+              </div>
             </div>`).join('') : '<div class="text-xs text-[#666c61]">Belum ada aset yang tercatat.</div>'}
         </div>`;
     }
@@ -1312,16 +1386,40 @@
     }
 
     function renderWallet(area) {
+      ensureBanksAndSavings();
       area.innerHTML = `${backKeuangan()}
         <div class="card p-4 space-y-3">
-          <div class="flex items-center justify-between"><h2 class="text-base font-bold">Wallet & Transfer</h2><button class="btn-accent text-xs" onclick="openTransferModal()">Transfer</button></div>
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-base font-bold">Wallet & Transfer</h2>
+            <div class="flex gap-1.5">
+              <button type="button" class="btn-ghost text-xs" onclick="openAddBankModal('')">+ Tambah Bank</button>
+              <button type="button" class="btn-accent text-xs" onclick="openTransferModal()">Transfer</button>
+            </div>
+          </div>
           <div class="grid grid-cols-2 gap-2.5">
             ${state.wallets.map(w => `
               <div class="p-3 rounded-xl bg-[#efeae0]">
                 <div class="text-xs font-bold">${w.name} <span class="text-[10px] font-normal text-[#666c61]">(${w.type})</span></div>
-                <div class="text-lg font-extrabold mt-1">${fmtRp(w.balance)}</div>
+                <div class="text-lg font-extrabold mt-1">${fmtRpSigned(w.balance)}</div>
               </div>`).join('')}
           </div>
+          ${state.banks.length ? `
+            <div class="space-y-2 pt-2 border-t border-[#e2dcd0]">
+              <div class="text-xs font-bold">Daftar Bank Terdaftar</div>
+              <div class="grid grid-cols-2 gap-2.5">
+                ${state.banks.map(b => {
+                  const locked = isBankLocked(b.id);
+                  return `<div class="p-3 rounded-xl border ${locked ? 'bg-[#fdf7e8] border-[#e6c688] opacity-75 pointer-events-none' : 'bg-[#f6f4ef] border-[#e2dcd0]'}">
+                    <div class="text-xs font-bold flex items-center justify-between">
+                      <span>${b.name}</span>
+                      ${locked ? '<span class="text-[10px]">🔒</span>' : ''}
+                    </div>
+                    <div class="text-lg font-extrabold mt-1">${fmtRpSigned(b.balance)}</div>
+                    ${locked ? '<div class="text-[10px] text-[#6c4c08]">Terkunci di Tabungan</div>' : ''}
+                  </div>`;
+                }).join('')}
+              </div>
+            </div>` : '<div class="text-xs text-[#666c61] pt-1">Belum ada Bank terdaftar. Klik <strong>+ Tambah Bank</strong> untuk menambahkan.</div>'}
         </div>`;
     }
 
@@ -1787,6 +1885,85 @@
       } else { closeModal(); safeSaveState('Profil diperbarui'); }
     };
 
+    function buildBankPickerHtml(walletId, selectedBankId, wrapId, selectId) {
+      ensureBanksAndSavings();
+      const isBank = walletId === 'w_bca';
+      const opts = state.banks.map(b => {
+        const locked = isBankLocked(b.id);
+        const sel = selectedBankId === b.id ? 'selected' : '';
+        return `<option value="${b.id}" ${sel} ${locked ? 'disabled' : ''}>${b.name}${locked ? ' (Terkunci)' : ''}</option>`;
+      }).join('');
+      return `
+        <div id="${wrapId}" class="${isBank ? '' : 'hidden'} space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label class="text-[11px] text-[#666c61] font-medium">Nama Bank</label>
+            <button type="button" onclick="openAddBankModal('${selectId}')" class="text-[11px] font-bold text-[#2f4f36] underline">+ Tambah Bank</button>
+          </div>
+          <div class="relative">
+            <select id="${selectId}" class="appearance-none pr-8 bg-[#f6f4ef]">
+              <option value="">-- Pilih Bank --</option>
+              ${opts}
+            </select>
+            <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666c61] text-xs">▾</span>
+          </div>
+        </div>`;
+    }
+
+    window.onTxWalletChange = (walletId, wrapId) => {
+      const wrap = document.getElementById(wrapId);
+      if (wrap) wrap.classList.toggle('hidden', walletId !== 'w_bca');
+    };
+
+    window.openAddBankModal = (targetSelectId) => {
+      ensureBanksAndSavings();
+      const name = prompt('Masukkan Nama Bank (contoh: BCA, Mandiri, BRI):');
+      if (!name || !name.trim()) return;
+      const clean = name.trim();
+      if (state.banks.some(b => b.name.toLowerCase() === clean.toLowerCase())) {
+        return showToast('Bank "' + clean + '" sudah terdaftar.');
+      }
+      const newBank = { id: 'bnk_' + Date.now(), name: clean, balance: 0, locked: false };
+      state.banks.push(newBank);
+      saveLocalOnly();
+      pushCloudState();
+      updateHeader();
+      // Update any visible bank select directly without closing current modal
+      const selIds = ['txBankSel', 'scanBankSel', 'editTxBankSel', 'savBankSel'];
+      if (targetSelectId && !selIds.includes(targetSelectId)) selIds.push(targetSelectId);
+      selIds.forEach(sid => {
+        const el = document.getElementById(sid);
+        if (el) {
+          const opt = document.createElement('option');
+          opt.value = newBank.id;
+          opt.textContent = newBank.name;
+          el.appendChild(opt);
+          if (sid === targetSelectId) el.value = newBank.id;
+        }
+      });
+      showToast('Bank "' + clean + '" ditambahkan!');
+    };
+
+    function applyTxBalanceEffect(type, amount, walletId, bankId, sign = 1) {
+      const delta = (type === 'income' ? amount : -amount) * sign;
+      if (walletId === 'w_bca' && bankId) {
+        ensureBanksAndSavings();
+        const b = state.banks.find(x => x.id === bankId);
+        if (b) { b.balance = Number(b.balance || 0) + delta; return; }
+      }
+      const w = state.wallets.find(x => x.id === walletId);
+      if (w) w.balance = Number(w.balance || 0) + delta;
+    }
+
+    function getTxWalletLabel(tx) {
+      if (tx.walletId === 'w_bca' && tx.bankId) {
+        ensureBanksAndSavings();
+        const b = state.banks.find(x => x.id === tx.bankId);
+        if (b) return `Bank · ${b.name}`;
+      }
+      const w = state.wallets.find(x => x.id === tx.walletId) || { name: 'Wallet' };
+      return w.name;
+    }
+
     function buildTxCategoryPickerHtml(type, selectedCat, selectId, customId, wrapExpId, wrapIncId) {
       const expCats = [...new Set(state.categories?.expense || [])];
       const incCats = [...new Set(state.categories?.income || [])];
@@ -1870,10 +2047,12 @@
           <input id="txTitle" placeholder="Judul transaksi..." />
           <input id="txAmount" type="number" placeholder="Nominal (Rp)" />
           <div class="relative">
-            <select id="txWallet" class="appearance-none pr-8">${state.wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')}</select>
+            <select id="txWallet" onchange="onTxWalletChange(this.value, 'txBankWrap')" class="appearance-none pr-8">${state.wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')}</select>
             <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666c61] text-xs">▾</span>
           </div>
+          ${buildBankPickerHtml('w_cash', '', 'txBankWrap', 'txBankSel')}
           ${buildTxCategoryPickerHtml('expense', defCat, 'txCatSel', 'txCatCustom', 'txCatExpWrap', 'txCatIncWrap')}
+          <textarea id="txDetail" rows="3" placeholder="Detail (Boleh Kosong)"></textarea>
           <input id="txDate" type="date" value="${calSelectedDate}" />
           <div class="flex gap-2 pt-2"><button class="btn-primary flex-1 text-xs" onclick="saveTx()">Simpan</button><button class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
         </div>`);
@@ -1883,17 +2062,21 @@
       if (amount <= 0) return showToast('Masukkan nominal lebih dari 0');
       const type = document.getElementById('txType').value;
       const walletId = document.getElementById('txWallet').value;
+      const bankId = walletId === 'w_bca' ? (document.getElementById('txBankSel')?.value || '') : '';
+      if (walletId === 'w_bca' && bankId && isBankLocked(bankId)) {
+        return showToast('Bank ini sedang dikunci di Tabungan dan tidak dapat digunakan.');
+      }
       const category = resolveTxCategory(type, 'txCatSel', 'txCatCustom');
       state.transactions.unshift({
         id: 'tx_' + Date.now(), type,
         title: document.getElementById('txTitle').value.trim() || 'Transaksi',
-        amount, walletId,
+        amount, walletId, bankId,
         category,
+        detail: (document.getElementById('txDetail')?.value || '').trim(),
         date: document.getElementById('txDate').value || calSelectedDate,
         memberId: state.auth.currentUserId, place: 'Umum', pos: 'Keluarga'
       });
-      const w = state.wallets.find(x => x.id === walletId);
-      if (w) w.balance += (type === 'income' ? amount : -amount);
+      applyTxBalanceEffect(type, amount, walletId, bankId, 1);
       closeModal();
       safeSaveState('Transaksi tersimpan');
     };
@@ -1935,7 +2118,19 @@
         }
       }
       const amount = candidates.length ? Math.max(...candidates) : 0;
-      return { merchant, amount, date: foundDate };
+
+      // Extract itemized receipt lines (e.g., "Air mineral Rp. 10.000", "Sayuran 25k")
+      const skipLineRegex = /^(npwp|struk|nota|kasir|tgl|tanggal|jam|total|grand\s*total|subtotal|bayar|tunai|kembali|kembalian|ppn|pajak|diskon|discount|debit|kredit|qris|change|cash|terima\s*kasih|thank\s*you)/i;
+      const itemLines = [];
+      for (const line of lines) {
+        if (skipLineRegex.test(line)) continue;
+        // Match lines containing at least one word and a price-like number
+        if (/[a-zA-Z]{2,}/.test(line) && /(?:rp\.?\s*)?[0-9]{1,3}(?:[.,][0-9]{3})+|[0-9]+\s*k\b|\b[0-9]{3,}\b/i.test(line)) {
+          itemLines.push(line.replace(/\s{2,}/g, ' ').trim());
+        }
+      }
+      const detail = itemLines.join('\n');
+      return { merchant, amount, date: foundDate, detail };
     }
 
     window.openScanReceiptModal = () => {
@@ -1958,10 +2153,12 @@
           <input id="scanTitle" placeholder="Judul / nama toko..." value="Belanja Struk" />
           <input id="scanAmount" type="number" placeholder="Nominal terdeteksi (Rp)" />
           <div class="relative">
-            <select id="scanWallet" class="appearance-none pr-8">${state.wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')}</select>
+            <select id="scanWallet" onchange="onTxWalletChange(this.value, 'scanBankWrap')" class="appearance-none pr-8">${state.wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')}</select>
             <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666c61] text-xs">▾</span>
           </div>
+          ${buildBankPickerHtml('w_cash', '', 'scanBankWrap', 'scanBankSel')}
           ${buildTxCategoryPickerHtml('expense', (state.categories?.expense || [])[0] || 'Belanja Bulanan', 'scanCatSel', 'scanCatCustom', 'scanCatExpWrap', 'scanCatIncWrap')}
+          <textarea id="scanDetail" rows="3" placeholder="Detail (Boleh Kosong)"></textarea>
           <input id="scanDate" type="date" value="${calSelectedDate}" />
           <div class="flex gap-2 pt-2">
             <button type="button" class="btn-primary flex-1 text-xs" onclick="saveScannedTx()">Simpan Transaksi</button>
@@ -1998,9 +2195,11 @@
           const titleEl = document.getElementById('scanTitle');
           const amtEl = document.getElementById('scanAmount');
           const dateEl = document.getElementById('scanDate');
+          const detailEl = document.getElementById('scanDetail');
           if (parsed.merchant && titleEl) titleEl.value = parsed.merchant;
           if (parsed.amount > 0 && amtEl) amtEl.value = parsed.amount;
           if (parsed.date && dateEl) dateEl.value = parsed.date;
+          if (parsed.detail && detailEl) detailEl.value = parsed.detail;
           if (statusEl) {
             statusEl.textContent = parsed.amount > 0
               ? `Terdeteksi nominal ${fmtRp(parsed.amount)}. Periksa lalu pilih Pengeluaran/Pemasukan.`
@@ -2018,6 +2217,10 @@
       if (amount <= 0) return showToast('Masukkan nominal lebih dari 0');
       const type = document.getElementById('scanType')?.value || 'expense';
       const walletId = document.getElementById('scanWallet')?.value || (state.wallets[0] && state.wallets[0].id);
+      const bankId = walletId === 'w_bca' ? (document.getElementById('scanBankSel')?.value || '') : '';
+      if (walletId === 'w_bca' && bankId && isBankLocked(bankId)) {
+        return showToast('Bank ini sedang dikunci di Tabungan dan tidak dapat digunakan.');
+      }
       const title = (document.getElementById('scanTitle')?.value || '').trim() || 'Transaksi Struk';
       const category = resolveTxCategory(type, 'scanCatSel', 'scanCatCustom');
       const date = document.getElementById('scanDate')?.value || calSelectedDate;
@@ -2026,15 +2229,15 @@
         type,
         title,
         amount,
-        walletId,
+        walletId, bankId,
         category,
+        detail: (document.getElementById('scanDetail')?.value || '').trim(),
         date,
         memberId: state.auth.currentUserId,
         place: 'Scan Struk',
         pos: 'Keluarga'
       });
-      const w = state.wallets.find(x => x.id === walletId);
-      if (w) w.balance += (type === 'income' ? amount : -amount);
+      applyTxBalanceEffect(type, amount, walletId, bankId, 1);
       closeModal();
       safeSaveState('Transaksi dari scan struk tersimpan');
     };
@@ -2055,12 +2258,14 @@
           <input id="editTxTitle" placeholder="Judul transaksi..." value="${String(tx.title || '').replace(/"/g, '&quot;')}" />
           <input id="editTxAmount" type="number" placeholder="Nominal (Rp)" value="${Number(tx.amount || 0)}" />
           <div class="relative">
-            <select id="editTxWallet" class="appearance-none pr-8">
+            <select id="editTxWallet" onchange="onTxWalletChange(this.value, 'editTxBankWrap')" class="appearance-none pr-8">
               ${state.wallets.map(w => `<option value="${w.id}" ${w.id === tx.walletId ? 'selected' : ''}>${w.name}</option>`).join('')}
             </select>
             <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666c61] text-xs">▾</span>
           </div>
+          ${buildBankPickerHtml(tx.walletId, tx.bankId || '', 'editTxBankWrap', 'editTxBankSel')}
           ${buildTxCategoryPickerHtml(tx.type || 'expense', tx.category || '', 'editTxCatSel', 'editTxCatCustom', 'editTxCatExpWrap', 'editTxCatIncWrap')}
+          <textarea id="editTxDetail" rows="3" placeholder="Detail (Boleh Kosong)">${String(tx.detail || '').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</textarea>
           <input id="editTxDate" type="date" value="${tx.date || calSelectedDate}" />
           <div class="flex gap-2 pt-2">
             <button type="button" class="btn-primary flex-1 text-xs" onclick="updateTx('${tx.id}')">Simpan Perubahan</button>
@@ -2077,21 +2282,16 @@
       if (newAmount <= 0) return showToast('Masukkan nominal lebih dari 0');
       const newType = document.getElementById('editTxType').value;
       const newWalletId = document.getElementById('editTxWallet').value;
+      const newBankId = newWalletId === 'w_bca' ? (document.getElementById('editTxBankSel')?.value || '') : '';
+      if (newWalletId === 'w_bca' && newBankId && isBankLocked(newBankId)) {
+        return showToast('Bank ini sedang dikunci di Tabungan dan tidak dapat digunakan.');
+      }
       const newTitle = document.getElementById('editTxTitle').value.trim() || 'Transaksi';
       const newCat = resolveTxCategory(newType, 'editTxCatSel', 'editTxCatCustom');
       const newDate = document.getElementById('editTxDate').value || oldTx.date || calSelectedDate;
 
-      // Revert old wallet balance effect
-      const oldWallet = state.wallets.find(w => w.id === oldTx.walletId);
-      if (oldWallet) {
-        oldWallet.balance -= (oldTx.type === 'income' ? Number(oldTx.amount || 0) : -Number(oldTx.amount || 0));
-      }
-
-      // Apply new wallet balance effect
-      const newWallet = state.wallets.find(w => w.id === newWalletId);
-      if (newWallet) {
-        newWallet.balance += (newType === 'income' ? newAmount : -newAmount);
-      }
+      applyTxBalanceEffect(oldTx.type, Number(oldTx.amount || 0), oldTx.walletId, oldTx.bankId || '', -1);
+      applyTxBalanceEffect(newType, newAmount, newWalletId, newBankId, 1);
 
       state.transactions[idx] = {
         ...oldTx,
@@ -2099,7 +2299,9 @@
         title: newTitle,
         amount: newAmount,
         walletId: newWalletId,
+        bankId: newBankId,
         category: newCat,
+        detail: (document.getElementById('editTxDetail')?.value || '').trim(),
         date: newDate
       };
 
@@ -2111,10 +2313,10 @@
       const idx = state.transactions.findIndex(x => x.id === id);
       if (idx === -1) return;
       const tx = state.transactions[idx];
-      const wallet = state.wallets.find(w => w.id === tx.walletId);
-      if (wallet) {
-        wallet.balance -= (tx.type === 'income' ? Number(tx.amount || 0) : -Number(tx.amount || 0));
+      if (tx.walletId === 'w_bca' && tx.bankId && isBankLocked(tx.bankId)) {
+        return showToast('Transaksi di bank yang terkunci tidak dapat dihapus.');
       }
+      applyTxBalanceEffect(tx.type, Number(tx.amount || 0), tx.walletId, tx.bankId || '', -1);
       state.transactions.splice(idx, 1);
       safeSaveState('Transaksi dihapus & saldo disesuaikan');
     };
@@ -2189,12 +2391,145 @@
       <div class="space-y-2.5">
         <input id="glName" placeholder="Nama goal..." />
         <input id="glTarget" type="number" placeholder="Target (Rp)" />
-        <div class="flex gap-2"><button class="btn-primary flex-1 text-xs" onclick="saveGoal()">Simpan</button><button class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="glDurVal" type="number" placeholder="Lama target" value="6" />
+          <select id="glDurUnit">
+            <option value="Hari">Hari</option>
+            <option value="Minggu">Minggu</option>
+            <option value="Bulan" selected>Bulan</option>
+            <option value="Tahun">Tahun</option>
+          </select>
+        </div>
+        <div class="flex gap-2"><button type="button" class="btn-primary flex-1 text-xs" onclick="saveGoal()">Simpan</button><button type="button" class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
       </div>`);
     window.saveGoal = () => {
-      state.goals.push({ id: 'g_' + Date.now(), kind: 'Goal', name: document.getElementById('glName').value.trim() || 'Goal', target: Number(document.getElementById('glTarget').value || 0), saved: 0, includeNetWorth: true });
+      state.goals.push({
+        id: 'g_' + Date.now(),
+        kind: 'Goal',
+        name: document.getElementById('glName').value.trim() || 'Goal',
+        target: Number(document.getElementById('glTarget').value || 0),
+        saved: 0,
+        durationVal: Number(document.getElementById('glDurVal')?.value || 0),
+        durationUnit: document.getElementById('glDurUnit')?.value || 'Bulan',
+        includeNetWorth: true
+      });
       closeModal();
       safeSaveState('Goal ditambahkan');
+    };
+    window.openEditGoalModal = (id) => {
+      const g = state.goals.find(x => x.id === id);
+      if (!g) return;
+      openModal(`
+        <h2 class="text-base font-bold mb-3">Edit Goal</h2>
+        <div class="space-y-2.5">
+          <input id="eGlName" placeholder="Nama goal..." value="${String(g.name||'').replace(/"/g,'&quot;')}" />
+          <input id="eGlTarget" type="number" placeholder="Target (Rp)" value="${Number(g.target||0)}" />
+          <input id="eGlSaved" type="number" placeholder="Terkumpul (Rp)" value="${Number(g.saved||0)}" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="eGlDurVal" type="number" placeholder="Lama target" value="${Number(g.durationVal||0)}" />
+            <select id="eGlDurUnit">
+              ${['Hari','Minggu','Bulan','Tahun'].map(u => `<option value="${u}" ${(g.durationUnit||'Bulan')===u?'selected':''}>${u}</option>`).join('')}
+            </select>
+          </div>
+          <div class="flex gap-2"><button type="button" class="btn-primary flex-1 text-xs" onclick="updateGoal('${g.id}')">Simpan</button><button type="button" class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
+        </div>`);
+    };
+    window.updateGoal = (id) => {
+      const g = state.goals.find(x => x.id === id);
+      if (!g) return;
+      g.name = document.getElementById('eGlName').value.trim() || 'Goal';
+      g.target = Number(document.getElementById('eGlTarget').value || 0);
+      g.saved = Number(document.getElementById('eGlSaved').value || 0);
+      g.durationVal = Number(document.getElementById('eGlDurVal').value || 0);
+      g.durationUnit = document.getElementById('eGlDurUnit').value || 'Bulan';
+      closeModal();
+      safeSaveState('Goal diperbarui');
+    };
+    window.deleteGoal = (id) => {
+      state.goals = state.goals.filter(x => x.id !== id);
+      safeSaveState('Goal dihapus');
+    };
+
+    window.onSavingSourceChange = (val, wrapId) => {
+      const w = document.getElementById(wrapId);
+      if (w) w.classList.toggle('hidden', val !== 'bank');
+    };
+
+    window.openSavingModal = () => {
+      ensureBanksAndSavings();
+      const bankOpts = state.banks.map(b => `<option value="${b.id}">${b.name}${isBankLocked(b.id)?' (Terkunci)':''}</option>`).join('');
+      openModal(`
+        <h2 class="text-base font-bold mb-3">Tambah Tabungan</h2>
+        <div class="space-y-2.5">
+          <div class="relative">
+            <select id="savSource" onchange="onSavingSourceChange(this.value, 'savBankWrap')" class="appearance-none pr-8">
+              <option value="cash">Cash</option>
+              <option value="bank">Bank</option>
+            </select>
+            <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666c61] text-xs">▾</span>
+          </div>
+          <div id="savBankWrap" class="hidden space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label class="text-[11px] text-[#666c61] font-medium">Nama Bank</label>
+              <button type="button" onclick="openAddBankModal('savBankSel')" class="text-[11px] font-bold text-[#2f4f36] underline">+ Tambah Bank</button>
+            </div>
+            <div class="relative">
+              <select id="savBankSel" class="appearance-none pr-8 bg-[#f6f4ef]">
+                <option value="">-- Pilih Bank --</option>
+                ${bankOpts}
+              </select>
+              <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666c61] text-xs">▾</span>
+            </div>
+          </div>
+          <input id="savName" placeholder="Nama tabungan (opsional)..." />
+          <input id="savAmount" type="number" placeholder="Nominal Tabungan (Rp)" />
+          <div class="flex gap-2"><button type="button" class="btn-primary flex-1 text-xs" onclick="saveSaving()">Simpan</button><button type="button" class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
+        </div>`);
+    };
+    window.saveSaving = () => {
+      ensureBanksAndSavings();
+      const source = document.getElementById('savSource').value;
+      const bankId = source === 'bank' ? (document.getElementById('savBankSel')?.value || '') : '';
+      const amount = Number(document.getElementById('savAmount').value || 0);
+      if (source === 'bank' && !bankId) return showToast('Pilih atau tambahkan nama Bank terlebih dahulu.');
+      if (amount <= 0) return showToast('Masukkan nominal lebih dari 0');
+      const bankObj = state.banks.find(b => b.id === bankId);
+      const name = document.getElementById('savName').value.trim() || (source === 'bank' ? `Tabungan ${bankObj ? bankObj.name : 'Bank'}` : 'Tabungan Cash');
+      state.savings.push({ id: 'sv_' + Date.now(), source, bankId, name, amount, locked: false });
+      closeModal();
+      safeSaveState('Tabungan ditambahkan ke Saldo Aktif');
+    };
+    window.openEditSavingModal = (id) => {
+      ensureBanksAndSavings();
+      const sv = state.savings.find(x => x.id === id);
+      if (!sv || sv.locked) return showToast('Tabungan terkunci tidak dapat diedit.');
+      openModal(`
+        <h2 class="text-base font-bold mb-3">Edit Tabungan</h2>
+        <div class="space-y-2.5">
+          <input id="eSavName" placeholder="Nama tabungan..." value="${String(sv.name||'').replace(/"/g,'&quot;')}" />
+          <input id="eSavAmount" type="number" placeholder="Nominal (Rp)" value="${Number(sv.amount||0)}" />
+          <div class="flex gap-2"><button type="button" class="btn-primary flex-1 text-xs" onclick="updateSaving('${sv.id}')">Simpan</button><button type="button" class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
+        </div>`);
+    };
+    window.updateSaving = (id) => {
+      const sv = state.savings.find(x => x.id === id);
+      if (!sv || sv.locked) return;
+      sv.name = document.getElementById('eSavName').value.trim() || sv.name;
+      sv.amount = Math.max(0, Number(document.getElementById('eSavAmount').value || 0));
+      closeModal();
+      safeSaveState('Tabungan diperbarui');
+    };
+    window.deleteSaving = (id) => {
+      const sv = state.savings.find(x => x.id === id);
+      if (!sv || sv.locked) return showToast('Tabungan terkunci tidak dapat dihapus.');
+      state.savings = state.savings.filter(x => x.id !== id);
+      safeSaveState('Tabungan dihapus');
+    };
+    window.toggleSavingLock = (id) => {
+      const sv = state.savings.find(x => x.id === id);
+      if (!sv) return;
+      sv.locked = !sv.locked;
+      safeSaveState(sv.locked ? 'Tabungan dikunci' : 'Kunci tabungan dibuka');
     };
     window.addGoalSaving = (id) => {
       const g = state.goals.find(x => x.id === id);
@@ -2217,6 +2552,34 @@
       closeModal();
       safeSaveState('Aset ditambahkan');
     };
+    window.openEditAssetModal = (id) => {
+      const a = state.assets.find(x => x.id === id);
+      if (!a) return;
+      openModal(`
+        <h2 class="text-base font-bold mb-3">Edit Aset</h2>
+        <div class="space-y-2.5">
+          <input id="eAsName" placeholder="Nama aset..." value="${String(a.name||'').replace(/"/g,'&quot;')}" />
+          <select id="eAsGrp">${['Emas','Saham','Properti'].map(g => `<option ${a.group===g?'selected':''}>${g}</option>`).join('')}</select>
+          <input id="eAsMod" type="number" placeholder="Modal (Rp)" value="${Number(a.modal||0)}" />
+          <input id="eAsVal" type="number" placeholder="Nilai Kini (Rp)" value="${Number(a.value||0)}" />
+          <div class="flex gap-2"><button type="button" class="btn-primary flex-1 text-xs" onclick="updateAsset('${a.id}')">Simpan</button><button type="button" class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
+        </div>`);
+    };
+    window.updateAsset = (id) => {
+      const a = state.assets.find(x => x.id === id);
+      if (!a) return;
+      const mod = Number(document.getElementById('eAsMod').value || 0);
+      a.name = document.getElementById('eAsName').value.trim() || 'Aset';
+      a.group = document.getElementById('eAsGrp').value;
+      a.modal = mod;
+      a.value = Number(document.getElementById('eAsVal').value || mod);
+      closeModal();
+      safeSaveState('Aset diperbarui');
+    };
+    window.deleteAsset = (id) => {
+      state.assets = state.assets.filter(x => x.id !== id);
+      safeSaveState('Aset dihapus');
+    };
 
     window.updateAllocPct = (id, val) => {
       const a = state.allocations.find(x => x.id === id);
@@ -2224,23 +2587,45 @@
       safeSaveState();
     };
 
-    window.openTransferModal = () => openModal(`
-      <h2 class="text-base font-bold mb-3">Transfer Antar Wallet</h2>
-      <div class="space-y-2.5">
-        <select id="trF">${state.wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')}</select>
-        <select id="trT">${state.wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('')}</select>
-        <input id="trA" type="number" placeholder="Nominal (Rp)" />
-        <div class="flex gap-2"><button class="btn-primary flex-1 text-xs" onclick="saveTransfer()">Transfer</button><button class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
-      </div>`);
+    window.openTransferModal = () => {
+      ensureBanksAndSavings();
+      const opts = [
+        ...state.wallets.map(w => `<option value="w:${w.id}">${w.name} (${fmtRpSigned(w.balance)})</option>`),
+        ...state.banks.map(b => {
+          const locked = isBankLocked(b.id);
+          return `<option value="b:${b.id}" ${locked ? 'disabled' : ''}>Bank · ${b.name}${locked ? ' (Terkunci)' : ` (${fmtRpSigned(b.balance)})`}</option>`;
+        })
+      ].join('');
+      openModal(`
+        <h2 class="text-base font-bold mb-3">Transfer Antar Wallet / Bank</h2>
+        <div class="space-y-2.5">
+          <div><label class="text-[11px] text-[#666c61]">Dari</label><select id="trF">${opts}</select></div>
+          <div><label class="text-[11px] text-[#666c61]">Ke</label><select id="trT">${opts}</select></div>
+          <input id="trA" type="number" placeholder="Nominal (Rp)" />
+          <div class="flex gap-2"><button type="button" class="btn-primary flex-1 text-xs" onclick="saveTransfer()">Transfer</button><button type="button" class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
+        </div>`);
+    };
     window.saveTransfer = () => {
-      const f = state.wallets.find(w => w.id === document.getElementById('trF').value);
-      const t = state.wallets.find(w => w.id === document.getElementById('trT').value);
+      ensureBanksAndSavings();
+      const fv = document.getElementById('trF').value;
+      const tv = document.getElementById('trT').value;
       const amt = Number(document.getElementById('trA').value || 0);
-      if (f && t && f.id !== t.id && amt > 0) {
-        f.balance -= amt; t.balance += amt;
-        closeModal();
-        safeSaveState('Transfer berhasil');
-      }
+      if (!fv || !tv || fv === tv || amt <= 0) return showToast('Pilih asal/tujuan berbeda & nominal > 0.');
+      const resolveAcc = (val) => {
+        if (val.startsWith('b:')) {
+          const id = val.slice(2);
+          if (isBankLocked(id)) return null;
+          return state.banks.find(b => b.id === id);
+        }
+        return state.wallets.find(w => w.id === val.slice(2));
+      };
+      const f = resolveAcc(fv);
+      const t = resolveAcc(tv);
+      if (!f || !t) return showToast('Bank yang dipilih sedang terkunci.');
+      f.balance = Number(f.balance || 0) - amt;
+      t.balance = Number(t.balance || 0) + amt;
+      closeModal();
+      safeSaveState('Transfer berhasil');
     };
 
     window.openRecurringModal = () => openModal(`
