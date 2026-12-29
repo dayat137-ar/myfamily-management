@@ -679,13 +679,23 @@
     let state = safeLoadState();
     let activeTab = 'beranda';
     let activeSubmenu = null;
-    let txFilter = { month: '2026-12', wallet: 'ALL', search: '', sortOrder: 'asc' };
+    function getLocalTodayIso() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    const TODAY_ISO = getLocalTodayIso();
+    const TODAY_YM = TODAY_ISO.slice(0, 7);
+
+    let txFilter = { month: TODAY_YM, wallet: 'ALL', search: '', sortOrder: 'asc' };
     let budgetMode = 'expense';
     let reportSub = 'cashflow';
     let reportPeriod = 'month'; // day | week | month | 3m | 6m | year
-    let reportAnchorDate = '2026-12-27';
+    let reportAnchorDate = TODAY_ISO;
     let reportSelectedKey = null;
-    let calSelectedDate = '2026-12-27';
+    let calSelectedDate = TODAY_ISO;
     let calFilter = 'ALL';
     let groceryTab = 'list';
     let allocIncome = 0;
@@ -989,6 +999,31 @@
 
     window.openSubmenu = (sub) => { activeSubmenu = sub; renderAll(); };
     window.toggleHideBalances = () => { state.hideBalances = !state.hideBalances; safeSaveState(); };
+    window.refreshAppData = async () => {
+      try {
+        const freshToday = getLocalTodayIso();
+        calSelectedDate = freshToday;
+        reportAnchorDate = freshToday;
+        txFilter.month = freshToday.slice(0, 7);
+        if (fbReady && fbDb && fbAuth && fbAuth.currentUser && state.familyId) {
+          const snap = await fbDb.collection('families').doc(state.familyId).get();
+          if (snap.exists) {
+            state = { ...state, ...snap.data(), auth: state.auth, familyId: state.familyId };
+            cloudOnline = true;
+            saveLocalOnly();
+          }
+        } else {
+          state = safeLoadState();
+        }
+        updateHeader();
+        renderAll();
+        showToast('Data diperbarui (' + freshToday + ')');
+      } catch (e) {
+        updateHeader();
+        renderAll();
+        showToast('Tampilan disegarkan');
+      }
+    };
 
     function renderAll() {
       const area = document.getElementById('viewArea');
@@ -1074,15 +1109,20 @@
         ['Bantuan & FAQ', '#4c7c6e', 'help', "switchTab('lainnya')"]
       ];
       area.innerHTML = `
-        <div class="card-dark p-4">
+        <div class="card-dark p-4 space-y-1">
           <div class="flex items-start justify-between gap-2">
             <div>
               <div class="text-xs text-[#d6e3d8]">Selamat datang, ${state.familyName} · Saldo Aktif</div>
               <div class="text-2xl font-extrabold mt-1 tracking-tight">${fmtRpSigned(t.cashBalance)}</div>
-              <div class="text-xs text-[#d6e3d8] mt-1">Nilai Aset ${fmtRp(t.assetsValue)}</div>
             </div>
-            <button onclick="toggleHideBalances()" class="text-xs px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white font-semibold shrink-0">
+            <button type="button" onclick="toggleHideBalances()" class="text-xs px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white font-semibold shrink-0">
               ${state.hideBalances ? 'Tampilkan' : 'Sembunyikan'}
+            </button>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-0.5">
+            <div class="text-xs text-[#d6e3d8]">Nilai Aset ${fmtRp(t.assetsValue)}</div>
+            <button type="button" onclick="refreshAppData()" class="text-xs px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white font-semibold shrink-0">
+              Refresh
             </button>
           </div>
         </div>
@@ -1747,14 +1787,19 @@
     }
 
     function renderKalender(area) {
-      const days = Array.from({ length: 31 }, (_, i) => i + 1);
+      const calYm = (calSelectedDate || getLocalTodayIso()).slice(0, 7);
+      const [cy, cm] = calYm.split('-').map(Number);
+      const daysInMonth = new Date(cy, cm, 0).getDate();
+      const monthNames = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+      const calTitle = `${monthNames[(cm - 1) % 12]} ${cy}`;
+      const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
       const list = state.agendas.filter(a => a.date === calSelectedDate && (calFilter === 'ALL' || a.category === calFilter));
       area.innerHTML = `
         <div class="card p-4 space-y-3">
-          <div class="flex items-center justify-between"><h2 class="text-base font-bold">Kalender · Des 2026</h2><button class="btn-accent text-xs" onclick="openAgendaModal()">+ Agenda</button></div>
+          <div class="flex items-center justify-between"><h2 class="text-base font-bold">Kalender · ${calTitle}</h2><button class="btn-accent text-xs" onclick="openAgendaModal()">+ Agenda</button></div>
           <div class="grid grid-cols-7 gap-1 text-center">
             ${days.map(d => {
-              const iso = `2026-12-${String(d).padStart(2, '0')}`;
+              const iso = `${calYm}-${String(d).padStart(2, '0')}`;
               const has = state.agendas.some(a => a.date === iso);
               return `<button onclick="calSelectedDate='${iso}'; renderAll();" class="py-1.5 rounded-lg text-xs border ${calSelectedDate===iso?'bg-[#2f4f36] text-white border-[#2f4f36]':'bg-white border-[#e2dcd0]'}">${d}${has?'<span class="block text-[8px] leading-none">•</span>':''}</button>`;
             }).join('')}
