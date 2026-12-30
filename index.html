@@ -384,7 +384,7 @@
 
     <main id="viewArea" class="max-w-3xl mx-auto px-3 py-3 space-y-3"></main>
 
-    <button class="fab" onclick="openTxModal()" title="Tambah Transaksi">+</button>
+    <button class="fab" onclick="handleFabClick()" title="Tambah">+</button>
 
     <nav class="bottom-nav">
       <div class="max-w-3xl mx-auto grid grid-cols-5 gap-1">
@@ -697,6 +697,7 @@
     let reportSelectedKey = null;
     let calSelectedDate = TODAY_ISO;
     let calFilter = 'ALL';
+    let debtTab = 'payable'; // 'payable' (Utang) | 'receivable' (Piutang)
     let groceryTab = 'list';
     let allocIncome = 0;
     let berandaIncomeCat = 'ALL';
@@ -998,6 +999,15 @@
     };
 
     window.openSubmenu = (sub) => { activeSubmenu = sub; renderAll(); };
+    window.handleFabClick = () => {
+      if (activeTab === 'keuangan' && activeSubmenu === 'utang') {
+        openDebtModal(debtTab);
+      } else if (activeTab === 'keuangan' && activeSubmenu === 'rutin') {
+        openRecurringModal();
+      } else {
+        openTxModal();
+      }
+    };
     window.toggleHideBalances = () => { state.hideBalances = !state.hideBalances; safeSaveState(); };
     window.refreshAppData = async () => {
       try {
@@ -1287,26 +1297,44 @@
     }
 
     function renderUtang(area) {
-      const pay = state.debts.filter(d => d.direction === 'payable').reduce((s, d) => s + Math.max(0, d.total - d.paid), 0);
-      const rec = state.debts.filter(d => d.direction === 'receivable').reduce((s, d) => s + Math.max(0, d.total - d.paid), 0);
+      const pay = state.debts.filter(d => d.direction === 'payable').reduce((s, d) => s + Math.max(0, Number(d.total || 0) - Number(d.paid || 0)), 0);
+      const rec = state.debts.filter(d => d.direction === 'receivable').reduce((s, d) => s + Math.max(0, Number(d.total || 0) - Number(d.paid || 0)), 0);
+      const filteredDebts = state.debts.filter(d => d.direction === debtTab);
       area.innerHTML = `${backKeuangan()}
         <div class="grid grid-cols-2 gap-2.5">
           <div class="card p-3"><div class="text-xs text-[#666c61]">Saya Berutang</div><div class="text-lg font-extrabold" style="color:var(--expense)">${fmtRp(pay)}</div></div>
           <div class="card p-3"><div class="text-xs text-[#666c61]">Berutang ke Saya</div><div class="text-lg font-extrabold" style="color:var(--income)">${fmtRp(rec)}</div></div>
         </div>
-        <div class="card p-4 space-y-2.5">
-          <div class="flex items-center justify-between"><h2 class="text-base font-bold">Daftar Utang Piutang</h2><button class="btn-primary text-xs" onclick="openDebtModal()">+ Tambah</button></div>
-          ${state.debts.length ? state.debts.map(d => {
-            const pct = d.total ? Math.min(100, Math.round((d.paid / d.total) * 100)) : 0;
-            return `<div class="p-3 rounded-xl border border-[#e2dcd0] flex items-center justify-between gap-2">
-              <div class="flex-1">
-                <div class="text-sm font-bold">${d.person} <span class="pill ml-1">${d.direction === 'receivable' ? 'Piutang' : 'Utang'}</span></div>
-                <div class="progress my-1.5"><div style="width:${pct}%"></div></div>
-                <div class="text-[11px] text-[#666c61]">Sisa ${fmtRp(d.total - d.paid)} dari ${fmtRp(d.total)}</div>
-              </div>
-              <button class="btn-ghost text-xs shrink-0" onclick="payDebt('${d.id}')">Cicil 100rb</button>
-            </div>`;
-          }).join('') : '<div class="text-xs text-[#666c61]">Tidak ada catatan utang atau piutang.</div>'}
+        <div class="card p-4 space-y-3">
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" class="${debtTab === 'payable' ? 'btn-primary' : 'btn-ghost'} text-xs py-2" onclick="debtTab='payable'; renderAll();">Utang</button>
+            <button type="button" class="${debtTab === 'receivable' ? 'btn-primary' : 'btn-ghost'} text-xs py-2" onclick="debtTab='receivable'; renderAll();">Piutang</button>
+          </div>
+          <div class="space-y-2.5">
+            ${filteredDebts.length ? filteredDebts.map(d => {
+              const total = Number(d.total || 0);
+              const paid = Number(d.paid || 0);
+              const rem = Math.max(0, total - paid);
+              const isPaidOff = rem <= 0;
+              const pct = total ? Math.min(100, Math.round((paid / total) * 100)) : 0;
+              return `<div class="p-3 rounded-xl border border-[#e2dcd0] bg-white space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex-1 min-w-0">
+                    <div class="text-sm font-bold truncate">${d.person} <span class="pill ml-1">${d.direction === 'receivable' ? 'Piutang' : 'Utang'}</span></div>
+                    <div class="progress my-1.5"><div style="width:${pct}%"></div></div>
+                    <div class="text-[11px] text-[#666c61]">Sisa <strong>${fmtRp(rem)}</strong> dari ${fmtRp(total)}</div>
+                  </div>
+                  ${isPaidOff
+                    ? `<button type="button" disabled class="btn-ghost text-xs shrink-0 opacity-60 cursor-not-allowed">Lunas</button>`
+                    : `<button type="button" class="btn-primary text-xs shrink-0" onclick="openPayDebtModal('${d.id}')">Bayar</button>`}
+                </div>
+                <div class="flex items-center justify-end gap-1.5 pt-1.5 border-t border-[#efeae0]">
+                  <button type="button" class="btn-ghost text-[11px] py-1 px-2.5" onclick="openEditDebtModal('${d.id}')">Edit</button>
+                  <button type="button" class="btn-danger text-[11px] py-1 px-2.5" onclick="deleteDebt('${d.id}')">Hapus</button>
+                </div>
+              </div>`;
+            }).join('') : `<div class="text-xs text-[#666c61] py-2 text-center">Belum ada catatan ${debtTab === 'payable' ? 'Utang' : 'Piutang'}. Ketuk tombol <strong>+</strong> kuning di pojok kanan bawah untuk menambah.</div>`}
+          </div>
         </div>`;
     }
 
@@ -1463,15 +1491,64 @@
         </div>`;
     }
 
+    const DAY_LABELS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    function isRecurringLocked(r) {
+      if (!r.lastPaidAt) return false;
+      const nowIso = getLocalTodayIso();
+      if (r.interval === 'Harian') return r.lastPaidAt === nowIso;
+      if (r.interval === 'Mingguan') {
+        const last = parseIsoDate(r.lastPaidAt);
+        const now = parseIsoDate(nowIso);
+        const diffDays = Math.floor((now - last) / 86400000);
+        return diffDays < 7;
+      }
+      if (r.interval === 'Bulanan') return String(r.lastPaidAt).slice(0, 7) === nowIso.slice(0, 7);
+      if (r.interval === 'Tahunan') return String(r.lastPaidAt).slice(0, 4) === nowIso.slice(0, 4);
+      return false;
+    }
+    function formatRecurringSchedule(r) {
+      if (r.interval === 'Harian') {
+        const days = Array.isArray(r.days) && r.days.length ? r.days.map(i => DAY_LABELS[i]).join(', ') : 'Setiap hari';
+        return `Harian · ${days}`;
+      }
+      if (r.interval === 'Mingguan') {
+        const dayName = (Array.isArray(r.days) && r.days.length) ? DAY_LABELS[r.days[0]] : 'Mingguan';
+        return `Mingguan · Tiap ${dayName}`;
+      }
+      if (r.interval === 'Bulanan') {
+        return `Bulanan · Tanggal ${r.dayOfMonth || 1}`;
+      }
+      if (r.interval === 'Tahunan') {
+        return `Tahunan · ${r.annualDate || ('Tgl ' + (r.dayOfMonth || 1))}`;
+      }
+      return r.interval || 'Bulanan';
+    }
     function renderRutin(area) {
       area.innerHTML = `${backKeuangan()}
-        <div class="card p-4 space-y-2.5">
-          <div class="flex items-center justify-between"><h2 class="text-base font-bold">Transaksi Rutin</h2><button class="btn-primary text-xs" onclick="openRecurringModal()">+ Tambah</button></div>
-          ${state.recurring.length ? state.recurring.map(r => `
-            <div class="flex items-center justify-between p-3 rounded-xl border border-[#e2dcd0]">
-              <div><div class="text-sm font-bold">${r.name}</div><div class="text-[11px] text-[#666c61]">${r.interval}</div></div>
-              <button class="btn-ghost text-xs" onclick="runRecurring('${r.id}')">Catat ${fmtRp(r.amount)}</button>
-            </div>`).join('') : '<div class="text-xs text-[#666c61]">Belum ada tagihan atau pemasukan rutin.</div>'}
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold">Transaksi Rutin</h2>
+            <span class="text-[11px] text-[#666c61]">Ketuk + untuk tambah</span>
+          </div>
+          ${state.recurring.length ? state.recurring.map(r => {
+            const locked = isRecurringLocked(r);
+            return `<div class="p-3 rounded-xl border ${locked ? 'bg-[#fdf7e8] border-[#e6c688]' : 'bg-white border-[#e2dcd0]'} space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-sm font-bold truncate">${r.name}</div>
+                  <div class="text-[11px] text-[#666c61]">${formatRecurringSchedule(r)}</div>
+                  <div class="text-xs font-extrabold mt-0.5">${fmtRp(r.amount)}</div>
+                </div>
+                <button type="button" ${locked ? 'disabled' : ''} class="${locked ? 'btn-ghost opacity-60 cursor-not-allowed' : 'btn-primary'} text-xs shrink-0" onclick="runRecurring('${r.id}')">
+                  ${locked ? 'Sudah ✓' : 'Sudah'}
+                </button>
+              </div>
+              <div class="flex items-center justify-end gap-1.5 pt-1.5 border-t border-[#efeae0]">
+                <button type="button" class="btn-ghost text-[11px] py-1 px-2.5" onclick="openEditRecurringModal('${r.id}')">Edit</button>
+                <button type="button" class="btn-danger text-[11px] py-1 px-2.5" onclick="deleteRecurring('${r.id}')">Hapus</button>
+              </div>
+            </div>`;
+          }).join('') : '<div class="text-xs text-[#666c61] py-2 text-center">Belum ada transaksi rutin. Ketuk tombol <strong>+</strong> kuning di pojok kanan bawah untuk menambah.</div>'}
         </div>`;
     }
 
@@ -2410,25 +2487,119 @@
       safeSaveState('Jatah anggaran diperbarui');
     };
 
-    window.openDebtModal = () => openModal(`
-      <h2 class="text-base font-bold mb-3">Tambah Utang / Piutang</h2>
-      <div class="space-y-2.5">
-        <select id="dbDir"><option value="receivable">Berutang ke saya (Piutang)</option><option value="payable">Saya berutang (Utang)</option></select>
-        <input id="dbPer" placeholder="Nama pihak..." />
-        <input id="dbTot" type="number" placeholder="Nominal (Rp)" />
-        <div class="flex gap-2"><button class="btn-primary flex-1 text-xs" onclick="saveDebt()">Simpan</button><button class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
-      </div>`);
+    window.openDebtModal = (defaultDir) => {
+      const dir = defaultDir || debtTab || 'payable';
+      openModal(`
+        <h2 class="text-base font-bold mb-3">Tambah ${dir === 'receivable' ? 'Piutang' : 'Utang'}</h2>
+        <div class="space-y-2.5">
+          <select id="dbDir">
+            <option value="payable" ${dir === 'payable' ? 'selected' : ''}>Saya berutang (Utang)</option>
+            <option value="receivable" ${dir === 'receivable' ? 'selected' : ''}>Berutang ke saya (Piutang)</option>
+          </select>
+          <input id="dbPer" placeholder="Nama pihak..." />
+          <input id="dbTot" type="number" placeholder="Nominal (Rp)" />
+          <div class="flex gap-2"><button type="button" class="btn-primary flex-1 text-xs" onclick="saveDebt()">Simpan</button><button type="button" class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
+        </div>`);
+    };
     window.saveDebt = () => {
       const tot = Number(document.getElementById('dbTot').value || 0);
-      if (!tot) return;
-      state.debts.push({ id: 'd_' + Date.now(), direction: document.getElementById('dbDir').value, person: document.getElementById('dbPer').value.trim() || 'Pihak', total: tot, paid: 0, date: calSelectedDate });
+      if (tot <= 0) return showToast('Masukkan nominal lebih dari 0');
+      const direction = document.getElementById('dbDir').value;
+      state.debts.push({ id: 'd_' + Date.now(), direction, person: document.getElementById('dbPer').value.trim() || 'Pihak', total: tot, paid: 0, date: getLocalTodayIso() });
+      debtTab = direction;
       closeModal();
       safeSaveState('Utang/piutang disimpan');
     };
-    window.payDebt = (id) => {
+    window.openEditDebtModal = (id) => {
       const d = state.debts.find(x => x.id === id);
-      if (d) d.paid = Math.min(d.total, d.paid + 100000);
-      safeSaveState('Cicilan dicatat');
+      if (!d) return;
+      openModal(`
+        <h2 class="text-base font-bold mb-3">Edit ${d.direction === 'receivable' ? 'Piutang' : 'Utang'}</h2>
+        <div class="space-y-2.5">
+          <input id="eDbPer" placeholder="Nama pihak..." value="${String(d.person || '').replace(/"/g, '&quot;')}" />
+          <input id="eDbTot" type="number" placeholder="Total Nominal (Rp)" value="${Number(d.total || 0)}" />
+          <input id="eDbPaid" type="number" placeholder="Sudah Dibayar (Rp)" value="${Number(d.paid || 0)}" />
+          <div class="flex gap-2"><button type="button" class="btn-primary flex-1 text-xs" onclick="updateDebt('${d.id}')">Simpan</button><button type="button" class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
+        </div>`);
+    };
+    window.updateDebt = (id) => {
+      const d = state.debts.find(x => x.id === id);
+      if (!d) return;
+      const tot = Number(document.getElementById('eDbTot').value || 0);
+      if (tot <= 0) return showToast('Masukkan nominal lebih dari 0');
+      d.person = document.getElementById('eDbPer').value.trim() || d.person;
+      d.total = tot;
+      d.paid = Math.min(tot, Math.max(0, Number(document.getElementById('eDbPaid').value || 0)));
+      closeModal();
+      safeSaveState('Data utang/piutang diperbarui');
+    };
+    window.deleteDebt = (id) => {
+      state.debts = state.debts.filter(x => x.id !== id);
+      safeSaveState('Utang/piutang dihapus');
+    };
+    window.openPayDebtModal = (id) => {
+      const d = state.debts.find(x => x.id === id);
+      if (!d) return;
+      const rem = Math.max(0, Number(d.total || 0) - Number(d.paid || 0));
+      if (rem <= 0) return;
+      const isDebt = d.direction === 'payable';
+      const lockedLabel = isDebt ? 'Pengeluaran' : 'Pemasukan';
+      const walletOpts = state.wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('');
+      openModal(`
+        <h2 class="text-base font-bold mb-3">Bayar ${isDebt ? 'Utang' : 'Piutang'} · ${d.person}</h2>
+        <div class="space-y-2.5">
+          <div>
+            <label class="text-[11px] text-[#666c61] font-medium">Jenis Transaksi (Terkunci)</label>
+            <div class="w-full px-3 py-2.5 rounded-xl border border-[#e2dcd0] bg-[#efeae0] text-sm font-bold" style="color:${isDebt ? 'var(--expense)' : 'var(--income)'}">${lockedLabel}</div>
+          </div>
+          <div>
+            <label class="text-[11px] text-[#666c61] font-medium">Sumber / Tujuan Dana</label>
+            <div class="relative">
+              <select id="payDebtWallet" class="appearance-none pr-8 bg-[#f6f4ef]">${walletOpts}</select>
+              <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666c61] text-xs">▾</span>
+            </div>
+          </div>
+          <div>
+            <label class="text-[11px] text-[#666c61] font-medium">Nominal (Sisa: ${fmtRp(rem)})</label>
+            <input id="payDebtAmt" type="number" placeholder="Masukkan nominal..." value="${rem}" />
+          </div>
+          <div class="flex gap-2 pt-2">
+            <button type="button" class="btn-primary flex-1 text-xs" onclick="savePayDebt('${d.id}')">Simpan</button>
+            <button type="button" class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button>
+          </div>
+        </div>`);
+    };
+    window.savePayDebt = (id) => {
+      const d = state.debts.find(x => x.id === id);
+      if (!d) return;
+      const rem = Math.max(0, Number(d.total || 0) - Number(d.paid || 0));
+      const amt = Number(document.getElementById('payDebtAmt')?.value || 0);
+      if (amt <= 0) return showToast('Masukkan nominal lebih dari 0');
+      const payAmt = Math.min(rem, amt);
+      const walletId = document.getElementById('payDebtWallet')?.value || 'w_cash';
+      const isDebt = d.direction === 'payable';
+      const txType = isDebt ? 'expense' : 'income';
+      const txTitle = isDebt ? `Bayar Utang: ${d.person}` : `Terima Piutang: ${d.person}`;
+      const todayIso = getLocalTodayIso();
+
+      d.paid = Math.min(Number(d.total || 0), Number(d.paid || 0) + payAmt);
+      state.transactions.unshift({
+        id: 'tx_' + Date.now(),
+        type: txType,
+        title: txTitle,
+        amount: payAmt,
+        walletId,
+        bankId: '',
+        category: 'Utang/Pinjaman',
+        detail: `${isDebt ? 'Pembayaran utang' : 'Penerimaan piutang'} kepada ${d.person}`,
+        date: todayIso,
+        memberId: state.auth.currentUserId,
+        place: 'Utang Piutang',
+        pos: 'Keluarga'
+      });
+      applyTxBalanceEffect(txType, payAmt, walletId, '', 1);
+      closeModal();
+      safeSaveState(d.paid >= d.total ? `${isDebt ? 'Utang' : 'Piutang'} Lunas & dicatat ke Beranda!` : 'Pembayaran dicatat & saldo diperbarui');
     };
 
     window.openGoalModal = () => openModal(`
@@ -2673,25 +2844,174 @@
       safeSaveState('Transfer berhasil');
     };
 
-    window.openRecurringModal = () => openModal(`
-      <h2 class="text-base font-bold mb-3">Tambah Transaksi Rutin</h2>
-      <div class="space-y-2.5">
-        <input id="rcN" placeholder="Nama tagihan..." />
-        <input id="rcA" type="number" placeholder="Nominal (Rp)" />
-        <div class="flex gap-2"><button class="btn-primary flex-1 text-xs" onclick="saveRecurring()">Simpan</button><button class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button></div>
-      </div>`);
+    let rcFormDays = [1]; // 0=Min, 1=Sen, ..., 6=Sab
+    let rcFormDayOfMonth = 1;
+    let rcFormAnnualDate = getLocalTodayIso();
+
+    function buildRcScheduleHtml(interval) {
+      const dayOrder = [1, 2, 3, 4, 5, 6, 0]; // Sen - Min
+      if (interval === 'Harian' || interval === 'Mingguan') {
+        const hint = interval === 'Harian' ? 'Pilih 1–7 hari' : 'Pilih 1 hari saja';
+        return `<div class="space-y-1.5">
+          <div class="text-[11px] text-[#666c61]">${hint}</div>
+          <div class="grid grid-cols-7 gap-1">
+            ${dayOrder.map(d => {
+              const active = rcFormDays.includes(d);
+              return `<button type="button" onclick="toggleRcDay(${d}, '${interval}')" class="py-1.5 rounded-lg text-[11px] font-bold border ${active ? 'bg-[#2f4f36] text-white border-[#2f4f36]' : 'bg-white border-[#e2dcd0] text-[#1f241d]'}">${DAY_LABELS[d]}</button>`;
+            }).join('')}
+          </div>
+        </div>`;
+      }
+      if (interval === 'Bulanan') {
+        const today = getLocalTodayIso();
+        const [ty, tm] = today.split('-').map(Number);
+        const daysInMonth = new Date(ty, tm, 0).getDate();
+        const nums = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+        return `<div class="space-y-1.5">
+          <div class="text-[11px] text-[#666c61]">Pilih 1 tanggal dalam bulan (${ty}-${String(tm).padStart(2,'0')})</div>
+          <div class="grid grid-cols-7 gap-1">
+            ${nums.map(n => `<button type="button" onclick="selectRcDayOfMonth(${n})" class="py-1.5 rounded-lg text-xs font-semibold border ${Number(rcFormDayOfMonth) === n ? 'bg-[#2f4f36] text-white border-[#2f4f36]' : 'bg-white border-[#e2dcd0] text-[#1f241d]'}">${n}</button>`).join('')}
+          </div>
+        </div>`;
+      }
+      return `<div class="space-y-1.5">
+        <div class="text-[11px] text-[#666c61]">Pilih tanggal kalender (Tahunan)</div>
+        <input id="rcAnnualDate" type="date" value="${rcFormAnnualDate}" onchange="rcFormAnnualDate=this.value" />
+      </div>`;
+    }
+    window.onRcIntervalChange = (val) => {
+      if (val === 'Mingguan' && rcFormDays.length > 1) rcFormDays = [rcFormDays[0]];
+      if (val === 'Harian' && !rcFormDays.length) rcFormDays = [1];
+      const box = document.getElementById('rcScheduleBox');
+      if (box) box.innerHTML = buildRcScheduleHtml(val);
+    };
+    window.toggleRcDay = (d, interval) => {
+      if (interval === 'Mingguan') {
+        rcFormDays = [d];
+      } else {
+        if (rcFormDays.includes(d)) {
+          if (rcFormDays.length > 1) rcFormDays = rcFormDays.filter(x => x !== d);
+        } else {
+          rcFormDays.push(d);
+        }
+      }
+      const box = document.getElementById('rcScheduleBox');
+      if (box) box.innerHTML = buildRcScheduleHtml(interval);
+    };
+    window.selectRcDayOfMonth = (n) => {
+      rcFormDayOfMonth = n;
+      const box = document.getElementById('rcScheduleBox');
+      if (box) box.innerHTML = buildRcScheduleHtml('Bulanan');
+    };
+    window.openRecurringModal = () => {
+      rcFormDays = [new Date().getDay()];
+      rcFormDayOfMonth = new Date().getDate();
+      rcFormAnnualDate = getLocalTodayIso();
+      openModal(`
+        <h2 class="text-base font-bold mb-3">Tambah Transaksi Rutin</h2>
+        <div class="space-y-2.5">
+          <input id="rcN" placeholder="Nama tagihan..." />
+          <div class="relative">
+            <select id="rcInterval" onchange="onRcIntervalChange(this.value)" class="appearance-none pr-8 bg-[#f6f4ef]">
+              <option value="Harian">Harian</option>
+              <option value="Mingguan">Mingguan</option>
+              <option value="Bulanan" selected>Bulanan</option>
+              <option value="Tahunan">Tahunan</option>
+            </select>
+            <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666c61] text-xs">▾</span>
+          </div>
+          <div id="rcScheduleBox">${buildRcScheduleHtml('Bulanan')}</div>
+          <input id="rcA" type="number" placeholder="Nominal (Rp)" />
+          <div class="flex gap-2 pt-1">
+            <button type="button" class="btn-primary flex-1 text-xs" onclick="saveRecurring()">Simpan</button>
+            <button type="button" class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button>
+          </div>
+        </div>`);
+    };
     window.saveRecurring = () => {
-      state.recurring.push({ id: 'r_' + Date.now(), type: 'expense', name: document.getElementById('rcN').value.trim() || 'Rutin', amount: Number(document.getElementById('rcA').value || 0), interval: 'Bulanan', walletId: state.wallets[0].id });
+      const interval = document.getElementById('rcInterval')?.value || 'Bulanan';
+      const amt = Number(document.getElementById('rcA')?.value || 0);
+      if (amt <= 0) return showToast('Masukkan nominal lebih dari 0');
+      const annualDate = document.getElementById('rcAnnualDate')?.value || rcFormAnnualDate;
+      state.recurring.push({
+        id: 'r_' + Date.now(),
+        type: 'expense',
+        name: document.getElementById('rcN').value.trim() || 'Rutin',
+        amount: amt,
+        interval,
+        days: [...rcFormDays],
+        dayOfMonth: rcFormDayOfMonth,
+        annualDate,
+        walletId: state.wallets[0].id,
+        lastPaidAt: ''
+      });
       closeModal();
       safeSaveState('Transaksi rutin disimpan');
     };
-    window.runRecurring = (id) => {
+    window.openEditRecurringModal = (id) => {
       const r = state.recurring.find(x => x.id === id);
       if (!r) return;
-      state.transactions.unshift({ id: 'tx_' + Date.now(), type: r.type, title: r.name, amount: r.amount, walletId: r.walletId, category: 'Tagihan', date: calSelectedDate, memberId: state.auth.currentUserId, place: 'Rutin', pos: 'Keluarga' });
-      const w = state.wallets.find(x => x.id === r.walletId);
-      if (w) w.balance -= r.amount;
-      safeSaveState('Transaksi rutin dicatat');
+      rcFormDays = Array.isArray(r.days) && r.days.length ? [...r.days] : [1];
+      rcFormDayOfMonth = Number(r.dayOfMonth || 1);
+      rcFormAnnualDate = r.annualDate || getLocalTodayIso();
+      openModal(`
+        <h2 class="text-base font-bold mb-3">Edit Transaksi Rutin</h2>
+        <div class="space-y-2.5">
+          <input id="eRcN" placeholder="Nama tagihan..." value="${String(r.name || '').replace(/"/g, '&quot;')}" />
+          <div class="relative">
+            <select id="eRcInterval" onchange="onRcIntervalChange(this.value)" class="appearance-none pr-8 bg-[#f6f4ef]">
+              ${['Harian', 'Mingguan', 'Bulanan', 'Tahunan'].map(iv => `<option value="${iv}" ${(r.interval || 'Bulanan') === iv ? 'selected' : ''}>${iv}</option>`).join('')}
+            </select>
+            <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666c61] text-xs">▾</span>
+          </div>
+          <div id="rcScheduleBox">${buildRcScheduleHtml(r.interval || 'Bulanan')}</div>
+          <input id="eRcA" type="number" placeholder="Nominal (Rp)" value="${Number(r.amount || 0)}" />
+          <div class="flex gap-2 pt-1">
+            <button type="button" class="btn-primary flex-1 text-xs" onclick="updateRecurring('${r.id}')">Simpan</button>
+            <button type="button" class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button>
+          </div>
+        </div>`);
+    };
+    window.updateRecurring = (id) => {
+      const r = state.recurring.find(x => x.id === id);
+      if (!r) return;
+      const amt = Number(document.getElementById('eRcA')?.value || 0);
+      if (amt <= 0) return showToast('Masukkan nominal lebih dari 0');
+      r.name = document.getElementById('eRcN').value.trim() || r.name;
+      r.interval = document.getElementById('eRcInterval')?.value || r.interval;
+      r.days = [...rcFormDays];
+      r.dayOfMonth = rcFormDayOfMonth;
+      r.annualDate = document.getElementById('rcAnnualDate')?.value || rcFormAnnualDate;
+      r.amount = amt;
+      closeModal();
+      safeSaveState('Transaksi rutin diperbarui');
+    };
+    window.deleteRecurring = (id) => {
+      state.recurring = state.recurring.filter(x => x.id !== id);
+      safeSaveState('Transaksi rutin dihapus');
+    };
+    window.runRecurring = (id) => {
+      const r = state.recurring.find(x => x.id === id);
+      if (!r || isRecurringLocked(r)) return;
+      const todayIso = getLocalTodayIso();
+      const walletId = r.walletId || state.wallets[0].id;
+      state.transactions.unshift({
+        id: 'tx_' + Date.now(),
+        type: 'expense',
+        title: r.name,
+        amount: Number(r.amount || 0),
+        walletId,
+        bankId: '',
+        category: 'Langganan',
+        detail: `Transaksi rutin (${formatRecurringSchedule(r)})`,
+        date: todayIso,
+        memberId: state.auth.currentUserId,
+        place: 'Rutin',
+        pos: 'Keluarga'
+      });
+      applyTxBalanceEffect('expense', Number(r.amount || 0), walletId, '', 1);
+      r.lastPaidAt = todayIso;
+      safeSaveState('Dicatat ke Pengeluaran & dikunci sampai jadwal berikutnya');
     };
 
     window.addGroceryItem = (sec) => openModal(`
