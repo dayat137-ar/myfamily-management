@@ -999,15 +999,20 @@
     };
 
     window.openSubmenu = (sub) => { activeSubmenu = sub; renderAll(); };
-    window.handleFabClick = () => {
+        window.handleFabClick = () => {
       if (activeTab === 'keuangan' && activeSubmenu === 'utang') {
         openDebtModal(debtTab);
       } else if (activeTab === 'keuangan' && activeSubmenu === 'rutin') {
         openRecurringModal();
+      } else if (activeTab === 'keuangan' && activeSubmenu === 'groceries') {
+        openGroceryGroupModal(null);
+      } else if (activeTab === 'kalender') {
+        openAgendaModal();
       } else {
         openTxModal();
       }
     };
+
     window.toggleHideBalances = () => { state.hideBalances = !state.hideBalances; safeSaveState(); };
     window.refreshAppData = async () => {
       try {
@@ -1038,8 +1043,11 @@
     function renderAll() {
       const area = document.getElementById('viewArea');
       if (!area) return;
+            const fab = document.querySelector('.fab');
+      if (fab) fab.style.display = (activeTab === 'keuangan' && !activeSubmenu) ? 'none' : 'flex';
       const t = calcTotals();
       if (activeTab === 'beranda') return renderBeranda(area, t);
+
       if (activeTab === 'keuangan') {
         if (!activeSubmenu) return renderKeuanganHub(area, t);
         if (activeSubmenu === 'transaksi') return renderTransaksi(area);
@@ -1123,15 +1131,19 @@
           <div class="flex items-start justify-between gap-2">
             <div>
               <div class="text-xs text-[#d6e3d8]">Selamat datang, ${state.familyName} · Saldo Aktif</div>
-              <div class="text-2xl font-extrabold mt-1 tracking-tight">${fmtRpSigned(t.cashBalance)}</div>
+              
+              <button type="button" onclick="openSaldoDetailModal()" class="text-2xl font-extrabold mt-1 tracking-tight text-left border-b border-dashed border-white/50 hover:opacity-85">${fmtRpSigned(t.cashBalance)}</button>
+
             </div>
             <button type="button" onclick="toggleHideBalances()" class="text-xs px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white font-semibold shrink-0">
               ${state.hideBalances ? 'Tampilkan' : 'Sembunyikan'}
             </button>
           </div>
           <div class="flex items-center justify-between gap-2 pt-0.5">
-            <div class="text-xs text-[#d6e3d8]">Nilai Aset ${fmtRp(t.assetsValue)}</div>
-            <button type="button" onclick="refreshAppData()" class="text-xs px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white font-semibold shrink-0">
+
+            <button type="button" onclick="openAssetDetailModal()" class="text-xs text-[#d6e3d8] text-left border-b border-dashed border-white/40 hover:opacity-85">Nilai Aset ${fmtRp(t.assetsValue)}</button>
+
+                     <button type="button" onclick="refreshAppData()" class="text-xs px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white font-semibold shrink-0">
               Refresh
             </button>
           </div>
@@ -1402,14 +1414,29 @@
         </div>`;
     }
 
-    function renderAset(area, t) {
+        function renderAset(area, t) {
       const modal = state.assets.reduce((s, a) => s + Number(a.modal || 0), 0);
       const diff = t.assetsValue - modal;
       area.innerHTML = `${backKeuangan()}
         <div class="card-dark p-4">
-          <div class="text-xs text-[#d6e3d8]">TOTAL NILAI ASET</div>
-          <div class="text-2xl font-extrabold mt-1">${fmtRp(t.assetsValue)}</div>
-          <div class="text-xs text-[#d6e3d8] mt-1">Modal ${fmtRp(modal)} · ${diff >= 0 ? 'Untung' : 'Rugi'} ${fmtRp(Math.abs(diff))}</div>
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="text-xs text-[#d6e3d8]">TOTAL NILAI ASET</div>
+              <div class="text-2xl font-extrabold mt-1">${fmtRp(t.assetsValue)}</div>
+              <div class="text-xs text-[#d6e3d8] mt-1">Modal ${fmtRp(modal)} · ${diff >= 0 ? 'Untung' : 'Rugi'} ${fmtRp(Math.abs(diff))}</div>
+            </div>
+            <button type="button" onclick="openAssetDetailModal()" class="text-xs px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white font-semibold shrink-0">Detail</button>
+          </div>
+        </div>
+        <div class="card-dark p-4">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="text-xs text-[#d6e3d8]">NILAI SALDO AKTIF</div>
+              <div class="text-2xl font-extrabold mt-1">${fmtRpSigned(t.cashBalance)}</div>
+              <div class="text-xs text-[#d6e3d8] mt-1">Terpisah dari Nilai Aset · Bank, Tunai/Cash & E-Wallet</div>
+            </div>
+            <button type="button" onclick="openSaldoDetailModal()" class="text-xs px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white font-semibold shrink-0">Detail</button>
+          </div>
         </div>
         <div class="card p-4 space-y-2.5">
           <div class="flex items-center justify-between"><h2 class="text-base font-bold">Daftar Aset</h2><button class="btn-primary text-xs" onclick="openAssetModal()">+ Tambah Aset</button></div>
@@ -1426,6 +1453,7 @@
             </div>`).join('') : '<div class="text-xs text-[#666c61]">Belum ada aset yang tercatat.</div>'}
         </div>`;
     }
+
 
     function renderAlokasi(area, t) {
       const base = allocIncome || t.incomeMonth;
@@ -1843,6 +1871,8 @@
     };
 
     function renderGroceries(area) {
+        function renderGroceries(area) {
+      const doneSecs = state.groceries.doneSections || {};
       area.innerHTML = `${backKeuangan()}
         <div class="card p-4 space-y-3">
           <div class="flex gap-1.5">
@@ -1851,17 +1881,151 @@
             <button class="pill ${groceryTab==='routine'?'active':''}" onclick="groceryTab='routine'; renderAll();">Rutin</button>
           </div>
           ${groceryTab==='list' ? `
-            ${state.groceries.sections.map(sec => `
-              <div class="p-3 rounded-xl bg-[#efeae0] space-y-1">
-                <div class="flex justify-between items-center"><strong class="text-xs">${sec}</strong><button class="btn-ghost text-[11px] py-1 px-2" onclick="addGroceryItem('${sec}')">+ Item</button></div>
-                ${state.groceries.items.filter(i => i.sec === sec).map(i => `<div class="text-xs">• ${i.name}</div>`).join('') || '<div class="text-[11px] text-[#666c61]">Kosong</div>'}
-              </div>`).join('')}
+            ${state.groceries.sections.map(sec => {
+              const items = state.groceries.items.filter(i => i.sec === sec);
+              const isDone = Boolean(doneSecs[sec]);
+              const encSec = encodeURIComponent(sec);
+              return `<div class="p-3 rounded-xl ${isDone ? 'bg-[#e6f4ea] border border-[#b7dfc2]' : 'bg-[#efeae0]'} space-y-2">
+                <div class="flex justify-between items-center gap-2 flex-wrap">
+                  <strong class="text-xs uppercase tracking-wide">${sec} ${isDone ? '✓' : ''}</strong>
+                  <div class="flex gap-1 flex-wrap">
+                    <button type="button" class="btn-ghost text-[10px] py-1 px-2" onclick="toggleGrocerySectionDone(decodeURIComponent('${encSec}'))">Lengkap</button>
+                    <button type="button" class="btn-ghost text-[10px] py-1 px-2" onclick="openGroceryGroupModal(decodeURIComponent('${encSec}'))">Edit</button>
+                    <button type="button" class="btn-danger text-[10px] py-1 px-2" onclick="deleteGrocerySection(decodeURIComponent('${encSec}'))">Hapus</button>
+                  </div>
+                </div>
+                ${items.length ? items.map(i => `
+                  <label class="flex items-center gap-2 text-xs bg-white border border-[#e2dcd0] rounded-lg px-2.5 py-1.5 cursor-pointer">
+                    <input type="checkbox" ${i.checked ? 'checked' : ''} onchange="toggleGroceryItemCheck('${i.id}')" class="w-4 h-4 accent-[#2f4f36] shrink-0" />
+                    <span class="${i.checked ? 'line-through text-[#666c61]' : ''}">${i.name}</span>
+                  </label>`).join('') : '<div class="text-[11px] text-[#666c61]">Kosong</div>'}
+              </div>`;
+            }).join('')}
             <button class="btn-primary text-xs w-full" onclick="finishShopping()">✓ Selesai Belanja</button>
           ` : groceryTab==='history' ? (state.groceries.history.map(h => `<div class="flex justify-between p-2.5 rounded-xl bg-[#efeae0] text-xs"><strong>${h.date}</strong><span>${h.count} item</span></div>`).join('') || '<div class="text-xs text-[#666c61]">Belum ada riwayat belanja.</div>')
           : `<button class="btn-primary text-xs" onclick="addRoutineGrocery()">+ Tambah Barang Rutin</button>
             ${state.groceries.routines.map(r => `<div class="flex justify-between p-2.5 rounded-xl bg-[#efeae0] text-xs"><strong>${r.name}</strong><span>~${r.days} hari</span></div>`).join('') || '<div class="text-xs text-[#666c61]">Belum ada barang rutin.</div>'}`}
         </div>`;
     }
+
+    function buildDonutChartHtml(segments, centerLabel, centerVal) {
+      const total = segments.reduce((s, x) => s + Math.max(0, Number(x.value || 0)), 0);
+      const r = 64, c = 2 * Math.PI * r;
+      let offset = 0;
+      const arcs = total > 0 ? segments.filter(s => s.value > 0).map(seg => {
+        const dash = (seg.value / total) * c;
+        const html = `<circle cx="85" cy="85" r="${r}" fill="none" stroke="${seg.color}" stroke-width="24" stroke-dasharray="${dash} ${c - dash}" stroke-dashoffset="${-offset}" />`;
+        offset += dash;
+        return html;
+      }).join('') : `<circle cx="85" cy="85" r="${r}" fill="none" stroke="#e2dcd0" stroke-width="24" />`;
+      return `
+        <div class="flex flex-col items-center gap-3">
+          <svg width="170" height="170" viewBox="0 0 170 170" style="transform:rotate(-90deg)">
+            ${arcs}
+            <g style="transform:rotate(90deg);transform-origin:85px 85px">
+              <text x="85" y="79" text-anchor="middle" font-size="10" fill="#666c61" font-weight="600">${centerLabel}</text>
+              <text x="85" y="98" text-anchor="middle" font-size="12" fill="#1f241d" font-weight="800">${fmtRpSigned(centerVal)}</text>
+            </g>
+          </svg>
+          <div class="w-full space-y-1.5">
+            ${segments.map(seg => {
+              const pct = total > 0 ? Math.round((seg.value / total) * 100) : 0;
+              return `<div class="flex items-center justify-between p-2.5 rounded-xl bg-[#efeae0] text-xs">
+                <div class="flex items-center gap-2 font-bold"><span class="w-3 h-3 rounded-sm inline-block" style="background:${seg.color}"></span>${seg.label}</div>
+                <div class="text-right"><strong>${fmtRpSigned(seg.value)}</strong><div class="text-[10px] text-[#666c61]">${pct}%</div></div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+    }
+
+    window.openSaldoDetailModal = () => {
+      const t = calcTotals();
+      const tunai = (state.wallets.find(w => w.id === 'w_cash')?.balance || 0);
+      const ewallet = (state.wallets.find(w => w.id === 'w_ewallet')?.balance || 0);
+      const bank = (state.wallets.find(w => w.id === 'w_bca')?.balance || 0) + t.bankCash;
+      const segs = [
+        { label: 'Bank', value: Math.max(0, bank), color: '#2f4f36' },
+        { label: 'Tunai/Cash', value: Math.max(0, tunai), color: '#b68d2c' },
+        { label: 'E-Wallet', value: Math.max(0, ewallet), color: '#4b7b7c' }
+      ];
+      if (t.savingsTotal > 0) segs.push({ label: 'Tabungan', value: t.savingsTotal, color: '#5f6f94' });
+      openModal(`<div class="flex items-center justify-between mb-3"><h2 class="text-base font-bold">Detail Nilai Saldo Aktif</h2><button type="button" class="btn-ghost text-xs py-1 px-2" onclick="closeModal()">✕</button></div>${buildDonutChartHtml(segs, 'Saldo Aktif', t.cashBalance)}`);
+    };
+
+    window.openAssetDetailModal = () => {
+      const t = calcTotals();
+      const pal = ['#2f4f36', '#b68d2c', '#4b7b7c', '#5f6f94', '#9c5c6b', '#b67a3b'];
+      const segs = state.assets.map((a, i) => ({ label: `${a.name} (${a.group})`, value: Math.max(0, Number(a.value || 0)), color: pal[i % pal.length] }));
+      openModal(`<div class="flex items-center justify-between mb-3"><h2 class="text-base font-bold">Detail Nilai Aset</h2><button type="button" class="btn-ghost text-xs py-1 px-2" onclick="closeModal()">✕</button></div>${segs.length ? buildDonutChartHtml(segs, 'Total Aset', t.assetsValue) : '<div class="text-xs text-[#666c61]">Belum ada aset yang tercatat.</div>'}`);
+    };
+
+    window.toggleGroceryItemCheck = (itemId) => {
+      const it = state.groceries.items.find(i => i.id === itemId);
+      if (it) it.checked = !it.checked;
+      safeSaveState();
+    };
+    window.toggleGrocerySectionDone = (sec) => {
+      if (!state.groceries.doneSections) state.groceries.doneSections = {};
+      const next = !state.groceries.doneSections[sec];
+      state.groceries.doneSections[sec] = next;
+      state.groceries.items.filter(i => i.sec === sec).forEach(i => { i.checked = next; });
+      safeSaveState(next ? sec + ' ditandai lengkap' : sec + ' dibuka kembali');
+    };
+    window.deleteGrocerySection = (sec) => {
+      state.groceries.sections = state.groceries.sections.filter(s => s !== sec);
+      state.groceries.items = state.groceries.items.filter(i => i.sec !== sec);
+      if (state.groceries.doneSections) delete state.groceries.doneSections[sec];
+      safeSaveState('Kolom ' + sec + ' dihapus');
+    };
+    window.addGroceryModalRow = (text = '', checked = false) => {
+      const box = document.getElementById('grModalRows');
+      if (!box) return;
+      const row = document.createElement('div');
+      row.className = 'flex items-center gap-2';
+      row.innerHTML = `<input type="checkbox" ${checked ? 'checked' : ''} class="w-4 h-4 accent-[#2f4f36] shrink-0" /><input type="text" value="${String(text).replace(/"/g,'&quot;')}" placeholder="Nama item kebutuhan..." class="flex-1 text-xs py-2" /><button type="button" class="btn-danger text-xs py-1.5 px-2.5 shrink-0" onclick="this.parentElement.remove()">✕</button>`;
+      box.appendChild(row);
+    };
+    window.openGroceryGroupModal = (editSec = null) => {
+      const items = editSec ? state.groceries.items.filter(i => i.sec === editSec) : [];
+      openModal(`
+        <h2 class="text-base font-bold mb-3">${editSec ? 'Edit Kebutuhan' : 'Tambah Kebutuhan'}</h2>
+        <div class="space-y-2.5">
+          <div><label class="text-[11px] text-[#666c61]">Nama / Judul</label><input id="grGroupTitle" value="${editSec ? String(editSec).replace(/"/g,'&quot;') : ''}" placeholder="Contoh: BAKERY, Belanja Mingguan..." /></div>
+          <div class="space-y-1.5">
+            <label class="text-[11px] text-[#666c61]">Daftar Kebutuhan (Checkbox)</label>
+            <div id="grModalRows" class="space-y-1.5"></div>
+            <button type="button" class="btn-ghost text-xs py-1.5" onclick="addGroceryModalRow()">+ Tambah Item Checkbox</button>
+          </div>
+          <div class="flex gap-2 pt-2">
+            <button type="button" class="btn-primary flex-1 text-xs" onclick="saveGroceryGroupModal(${editSec ? `decodeURIComponent('${encodeURIComponent(editSec)}')` : 'null'})">Simpan</button>
+            <button type="button" class="btn-ghost flex-1 text-xs" onclick="closeModal()">Batal</button>
+          </div>
+        </div>`);
+      if (items.length) items.forEach(i => addGroceryModalRow(i.name, i.checked));
+      else addGroceryModalRow('', false);
+    };
+    window.saveGroceryGroupModal = (oldSec) => {
+      const newSec = (document.getElementById('grGroupTitle')?.value || '').trim().toUpperCase();
+      if (!newSec) return showToast('Nama / Judul wajib diisi.');
+      const newItems = [];
+      document.querySelectorAll('#grModalRows > div').forEach((row, idx) => {
+        const checked = row.querySelector('input[type="checkbox"]').checked;
+        const name = row.querySelector('input[type="text"]').value.trim();
+        if (name) newItems.push({ id: 'gi_' + Date.now() + '_' + idx, sec: newSec, name, checked });
+      });
+      if (oldSec) {
+        const idx = state.groceries.sections.indexOf(oldSec);
+        if (idx !== -1) state.groceries.sections[idx] = newSec;
+        state.groceries.items = state.groceries.items.filter(i => i.sec !== oldSec);
+      } else if (!state.groceries.sections.includes(newSec)) {
+        state.groceries.sections.push(newSec);
+      }
+      state.groceries.items.push(...newItems);
+      closeModal();
+      safeSaveState(oldSec ? 'Kebutuhan diperbarui' : 'Kebutuhan ditambahkan');
+    };
+
 
     function renderKalender(area) {
       const calYm = (calSelectedDate || getLocalTodayIso()).slice(0, 7);
@@ -1873,8 +2037,9 @@
       const list = state.agendas.filter(a => a.date === calSelectedDate && (calFilter === 'ALL' || a.category === calFilter));
       area.innerHTML = `
         <div class="card p-4 space-y-3">
-          <div class="flex items-center justify-between"><h2 class="text-base font-bold">Kalender · ${calTitle}</h2><button class="btn-accent text-xs" onclick="openAgendaModal()">+ Agenda</button></div>
-          <div class="grid grid-cols-7 gap-1 text-center">
+                    <div class="flex items-center justify-between"><h2 class="text-base font-bold">Kalender · ${calTitle}</h2></div>
+
+            <div class="grid grid-cols-7 gap-1 text-center">
             ${days.map(d => {
               const iso = `${calYm}-${String(d).padStart(2, '0')}`;
               const has = state.agendas.some(a => a.date === iso);
