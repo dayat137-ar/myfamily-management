@@ -1453,7 +1453,7 @@
             </div>`).join('') : '<div class="text-xs text-[#666c61]">Belum ada aset yang tercatat.</div>'}
         </div>`;
     }
-
+    
 
     function renderAlokasi(area, t) {
       const base = allocIncome || t.incomeMonth;
@@ -1870,8 +1870,7 @@
       openSubmenu('goal');
     };
 
-    function renderGroceries(area) {
-        function renderGroceries(area) {
+         function renderGroceries(area) {
       const doneSecs = state.groceries.doneSections || {};
       area.innerHTML = `${backKeuangan()}
         <div class="card p-4 space-y-3">
